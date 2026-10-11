@@ -166,6 +166,11 @@ Los errores de validación de pasos 1–4 se lanzan como un error propio (`Error
 - Las anuladas se muestran en gris con la etiqueta "Anulada", el motivo y quién la anuló.
 - Etiqueta de facturación: "Pendiente", "Facturada parcial" o "Facturada", más "Requiere nota de crédito" en rojo si corresponde.
 - Los pagos se muestran como lista ("Efectivo $6.000 · Posnet $4.000").
+- **Resumen oculto por defecto** (la PC está junto al mostrador y los clientes pueden ver la pantalla):
+  - El bloque "Resumen" de la derecha deja de estar siempre visible. La lista de ventas ocupa todo el ancho.
+  - Un botón "Resumen" (icono de ojo) en la barra superior de la página lo abre como **panel lateral** desde la derecha (`Drawer` de MUI, sin fondo oscuro que bloquee la lista). El mismo botón, o la X del panel, lo cierra.
+  - El panel contiene el "Total del día", un **desglose del día por medio de pago** (nuevo: un renglón por medio con su monto, sumado desde `pagosventa`, sin anuladas) y el gráfico "Ingresos por método de pago" de los últimos meses.
+  - Siempre arranca cerrado: al entrar a la página o recargarla no se recuerda si estaba abierto.
 - **Totales y gráficos excluyen las anuladas**: "Total del día", "Ingresos por método de pago" (que pasa a sumar desde `pagosventa`) y el filtro por usuario. El panel de inicio (`/`) aplica la misma regla si suma ventas.
 
 ### 6.2 Anular — `POST /api/sales/[id]/anular`
@@ -239,7 +244,7 @@ Endpoints:
 | `src/app/ventas/[id]/ticket/page.tsx` | Nuevo (6.4) |
 | `src/app/facturacion/page.tsx` | Nuevo (6.5) |
 | `src/components/sales/salesDialogs/*` | Formulario nuevo: campo de código, descuento por línea, pagos, factura, modal de éxito |
-| `src/components/sales/*` | Detalle con acciones, diálogos de anular y modificar, etiquetas |
+| `src/components/sales/*` | Detalle con acciones, diálogos de anular y modificar, etiquetas, panel lateral "Resumen" con desglose del día |
 | `src/redux/slices/salesSlice.ts`, `src/hooks/pages/useSalesPage.ts`, `src/types/CommonTypes.ts`, `src/app/ventas/SalesContext.tsx` | Nuevos tipos, pagos en lugar de `mediodepago`, excluir anuladas |
 | `src/components/navbar/Navbar.tsx` | Ítem "Facturación" |
 | `src/lib/auth/permisos.ts` (+ test) | Sección 7 |
@@ -274,4 +279,4 @@ Endpoints:
 - `pagosventa` tiene exactamente una fila por venta, con `monto = total` y `facturado = true`.
 - Para cada venta, la suma de `subtotal` de sus líneas = `total` (se informan las que no cuadren, si hubiera datos viejos inconsistentes, sin modificarlas).
 
-**Navegador** (con los tres roles): escanear (incluido un código prefijo de otro), descuento válido y debajo del costo, pago mixto, solicitar factura, imprimir ticket, modificar pagos, anular (con y sin facturar), marcar y desmarcar en Facturación, y comprobar que las anuladas no suman en "Total del día".
+**Navegador** (con los tres roles): escanear (incluido un código prefijo de otro), descuento válido y debajo del costo, pago mixto, solicitar factura, imprimir ticket, modificar pagos, anular (con y sin facturar), marcar y desmarcar en Facturación, comprobar que el Resumen arranca oculto y se abre y cierra con el botón, y que las anuladas no suman en "Total del día" ni en el desglose del día.
