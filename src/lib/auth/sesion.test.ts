@@ -6,9 +6,14 @@ const AHORA = new Date("2026-10-11T08:00:00Z");
 const masSeg = (s: number) => new Date(AHORA.getTime() + s * 1000);
 
 describe("firmarSesion / verificarSesion", () => {
-  it("devuelve id y rol de un token válido", async () => {
+  it("devuelve id, rol y versión de un token válido", async () => {
+    const token = await firmarSesion({ id: 7, rol: "GERENTE", version: 3 }, SECRETO, AHORA);
+    expect(await verificarSesion(token, SECRETO, masSeg(60))).toEqual({ id: 7, rol: "GERENTE", version: 3 });
+  });
+
+  it("un token sin versión (emitido antes de existir) cuenta como versión 0", async () => {
     const token = await firmarSesion({ id: 7, rol: "GERENTE" }, SECRETO, AHORA);
-    expect(await verificarSesion(token, SECRETO, masSeg(60))).toEqual({ id: 7, rol: "GERENTE" });
+    expect(await verificarSesion(token, SECRETO, masSeg(60))).toEqual({ id: 7, rol: "GERENTE", version: 0 });
   });
 
   it("sigue válido a las 11:59 h y vence a las 12 h", async () => {

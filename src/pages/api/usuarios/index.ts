@@ -6,6 +6,7 @@ import { hashearClave, validarClave } from "@/lib/auth/claves";
 import { puede } from "@/lib/auth/permisos";
 import { puedeGestionar } from "@/lib/auth/reglasUsuarios";
 import { crearUsuarioSchema } from "@/types/usuariosSchemas";
+import { responderErrorInterno } from "@/lib/errores";
 
 export const SELECT_USUARIO = {
   id: true,
@@ -48,7 +49,7 @@ async function handler(req: ReqConUsuario, res: NextApiResponse) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return res.status(409).json({ error: "Ya existe un usuario con ese nombre" });
     }
-    return res.status(500).json({ error: "Hubo un problema en la llamada", data: error instanceof Error ? error.message : error });
+    return responderErrorInterno(res, error);
   }
 }
 

@@ -21,8 +21,8 @@ function crearReq(method: string, token?: string) {
   return { method, cookies: token ? { gema_sesion: token } : {} } as unknown as NextApiRequest;
 }
 
-function preparar(usuarioEnBase: UsuarioSesion | null) {
-  const buscarUsuarioActivo = vi.fn(async () => usuarioEnBase);
+function preparar(usuarioEnBase: UsuarioSesion | null, sesionVersion = 0) {
+  const buscarUsuarioActivo = vi.fn(async () => (usuarioEnBase ? { ...usuarioEnBase, sesionVersion } : null));
   const conPermiso = crearConPermiso({ secreto: () => SECRETO, buscarUsuarioActivo });
   const handler = vi.fn((_req, res: NextApiResponse) => res.status(200).json({ ok: true }));
   return { conPermiso, handler, buscarUsuarioActivo };
@@ -85,6 +85,25 @@ describe("conPermiso", () => {
     await conPermiso({ GET: "ventas.leer" }, handler)(req, res as unknown as NextApiResponse);
     expect(res.statusCode).toBe(200);
     expect(handler).toHaveBeenCalledOnce();
+    expect((req as unknown as { usuario: UsuarioSesion }).usuario).toEqual(EMPLEADO);
+  });
+
+  it("responde 401 si la versión de sesión del token quedó vieja (clave, rol o estado cambiados)", async () => {
+    const { conPermiso, handler } = preparar(EMPLEADO, 2);
+    const token = await firmarSesion({ id: 3, rol: "EMPLEADO", version: 1 }, SECRETO);
+    const res = crearRes();
+    await conPermiso({ GET: "ventas.leer" }, handler)(crearReq("GET", token), res as unknown as NextApiResponse);
+    expect(res.statusCode).toBe(401);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("acepta el token cuando la versión coincide", async () => {
+    const { conPermiso, handler } = preparar(EMPLEADO, 2);
+    const token = await firmarSesion({ id: 3, rol: "EMPLEADO", version: 2 }, SECRETO);
+    const req = crearReq("GET", token);
+    const res = crearRes();
+    await conPermiso({ GET: "ventas.leer" }, handler)(req, res as unknown as NextApiResponse);
+    expect(res.statusCode).toBe(200);
     expect((req as unknown as { usuario: UsuarioSesion }).usuario).toEqual(EMPLEADO);
   });
 });

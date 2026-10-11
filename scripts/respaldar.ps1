@@ -20,10 +20,15 @@ $carpeta = Join-Path $raiz "respaldos"
 New-Item -ItemType Directory -Force $carpeta | Out-Null
 $archivo = "gema-$(Get-Date -Format 'yyyyMMdd-HHmmss').sql"
 
-docker run --rm -v "${carpeta}:/respaldos" -e "MYSQL_PWD=$clave" mysql:8.4 `
+# "-e MYSQL_PWD" sin valor hace que Docker tome la clave del entorno de este proceso,
+# así no aparece en la línea de comandos (visible para cualquier proceso de la PC).
+$env:MYSQL_PWD = $clave
+docker run --rm -v "${carpeta}:/respaldos" -e MYSQL_PWD mysql:8.4 `
   mysqldump -h $hostDb -P $puerto -u $usuario --single-transaction --routines --no-tablespaces --add-drop-database `
   "--result-file=/respaldos/$archivo" --databases $base
-if ($LASTEXITCODE -ne 0) { Write-Host "ERROR: mysqldump fallo"; exit 1 }
+$codigo = $LASTEXITCODE
+Remove-Item Env:MYSQL_PWD -ErrorAction SilentlyContinue
+if ($codigo -ne 0) { Write-Host "ERROR: mysqldump fallo"; exit 1 }
 
 $ruta = Join-Path $carpeta $archivo
 if (-not (Test-Path $ruta) -or (Get-Item $ruta).Length -lt 1024) {

@@ -9,6 +9,7 @@ import {
 } from "@/lib/auth/claves";
 import { cookieSesion, firmarSesion, secretoSesion } from "@/lib/auth/sesion";
 import { loginSchema } from "@/types/usuariosSchemas";
+import { responderErrorInterno } from "@/lib/errores";
 
 // Reserva un intento de forma atómica antes de comparar la clave: así, aunque lleguen muchos
 // pedidos simultáneos, como máximo MAX_INTENTOS claves se comparan antes del bloqueo.
@@ -73,10 +74,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       where: { id: usuario.id },
       data: { intentosFallidos: 0, bloqueadoHasta: null, ultimoLogin: ahora },
     });
-    const token = await firmarSesion({ id: usuario.id, rol: usuario.rol }, secretoSesion(), ahora);
+    const token = await firmarSesion(
+      { id: usuario.id, rol: usuario.rol, version: usuario.sesionVersion },
+      secretoSesion(),
+      ahora
+    );
     res.setHeader("Set-Cookie", cookieSesion(token));
     return res.status(200).json({ id: usuario.id, nombre: usuario.nombre, rol: usuario.rol });
   } catch (error) {
-    return res.status(500).json({ error: "Hubo un problema en la llamada", data: error instanceof Error ? error.message : error });
+    return responderErrorInterno(res, error);
   }
 }

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { conPermiso, type ReqConUsuario } from "@/lib/auth/conPermiso";
 import { filtroGastos, puedeUsarTipo } from "@/lib/auth/gastos";
 import { gastoSchema } from "@/types/gastosSchemas";
+import { responderErrorInterno } from "@/lib/errores";
 
 export const INCLUIR_USUARIO = { usuario: { select: { id: true, nombre: true } } } as const;
 
@@ -40,7 +41,7 @@ async function handler(req: ReqConUsuario, res: NextApiResponse) {
       }
     }
   } catch (error) {
-    return res.status(500).json({ error: "Hubo un problema en la llamada", data: error instanceof Error ? error.message : error });
+    return responderErrorInterno(res, error);
   }
 }
 
