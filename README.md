@@ -102,3 +102,21 @@ Para ejecutar este proyecto en tu entorno local, sigue estos pasos generales:
     ```
 
 > Nota: este repositorio ignora archivos `.env*`, por lo que las credenciales de producción no se deben subir a Git.
+
+## Respaldos y restauración
+
+Cada vez que se ejecuta `start.bat`, antes de aplicar cualquier cambio a la base se genera un respaldo completo en `respaldos\gema-AAAAMMDD-HHMMSS.sql`. Si el respaldo falla, el despliegue se detiene sin tocar la base.
+
+Para restaurar un respaldo (borra la base actual y la deja exactamente como estaba al momento del respaldo, incluido el registro de migraciones):
+
+    mysql -u root -p < respaldos\gema-AAAAMMDD-HHMMSS.sql
+
+No hace falta indicar el nombre de la base: el archivo ya lo incluye.
+
+## Usuarios y primer ingreso
+
+Después de la primera actualización con usuarios, al abrir `http://localhost:3000` aparece la pantalla **Configuración inicial** para crear el usuario del dueño (contraseña de al menos 8 caracteres). Desde **Usuarios** en el menú lateral, el dueño crea gerentes y empleados (PIN de 4 a 6 números).
+
+- Cada persona entra tocando su tarjeta e ingresando su PIN o contraseña. La sesión dura 12 horas.
+- **Cambiar usuario**, abajo en el menú lateral, vuelve al panel de usuarios.
+- 5 intentos fallidos bloquean al usuario 5 minutos. El dueño o un gerente pueden desbloquearlo cargándole una clave nueva.

@@ -72,7 +72,7 @@ CREATE TABLE `ventas` (
     `id` INTEGER NOT NULL AUTO_INCREMENT,
     `mediosdepago` INTEGER NOT NULL,
     `total` INTEGER NOT NULL,
-    `fecha` VARCHAR(191) NOT NULL,
+    `fecha` DATETIME(3) NOT NULL,
 
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -91,3 +91,4 @@ ALTER TABLE `productos` ADD CONSTRAINT `productos_proveedor_fkey` FOREIGN KEY (`
 
 -- AddForeignKey
 ALTER TABLE `ventas` ADD CONSTRAINT `ventas_mediosdepago_fkey` FOREIGN KEY (`mediosdepago`) REFERENCES `mediosdepago`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+

@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { ZodError } from "zod";
 import { gastoSchema, TipoGastoEnum } from "@/types/gastosSchemas";
+import { usePermiso } from "@/hooks/useSesion";
 
 type PaymentMethod = {
   id: number;
@@ -31,6 +32,8 @@ export type Gasto = {
   fecha: string;
   observaciones?: string | null;
   total: number;
+  usuarioId?: number | null;
+  usuario?: { id: number; nombre: string } | null;
 };
 
 interface AddGastoDialogProps {
@@ -56,6 +59,7 @@ export const AddGastoDialog = ({
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const puedeSueldos = usePermiso("gastos.sueldos");
 
   useEffect(() => {
     if (!open) return;
@@ -179,7 +183,7 @@ export const AddGastoDialog = ({
             }
             label="Tipo de gasto"
           >
-            {TipoGastoEnum.options.map((option) => (
+            {TipoGastoEnum.options.filter((option) => option !== "Sueldos" || puedeSueldos).map((option) => (
               <MenuItem key={option} value={option}>
                 {option.replace('_', ' ')}
               </MenuItem>

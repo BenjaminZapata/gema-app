@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      target: runner
     image: nextjs-ssr-prod:latest
     env_file:
       - .env.production
@@ -11,3 +12,17 @@ services:
     restart: always
     environment:
       - NODE_ENV=production
+      - TZ=America/Argentina/Buenos_Aires
+
+  # Se ejecuta solo con "docker compose run --rm migrador" (lo hace start.bat)
+  migrador:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrador
+    image: gema-migrador:latest
+    profiles: ["herramientas"]
+    env_file:
+      - .env.production
+    environment:
+      - TZ=America/Argentina/Buenos_Aires

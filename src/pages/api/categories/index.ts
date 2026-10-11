@@ -1,7 +1,8 @@
+import { conPermiso } from "@/lib/auth/conPermiso";
 import { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "../../../lib/prisma";
 
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
@@ -27,3 +28,5 @@ export default async function handler(
       .json({ error: "Hubo un problema en la llamada", data: error });
   }
 }
+
+export default conPermiso({ GET: "catalogo.leer", POST: "catalogo.editar" }, handler);

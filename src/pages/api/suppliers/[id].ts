@@ -1,7 +1,8 @@
+import { conPermiso } from "@/lib/auth/conPermiso";
 import { prisma } from "@/lib/prisma";
 import { NextApiRequest, NextApiResponse } from "next";
 
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
@@ -21,3 +22,5 @@ export default async function handler(
     });
   }
 }
+
+export default conPermiso({ DELETE: "catalogo.editar" }, handler);

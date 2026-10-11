@@ -20,9 +20,15 @@ RUN npx prisma generate
 # Forzamos a Next.js a usar una carpeta de caché persistente dentro de Docker
 RUN --mount=type=cache,target=/app/.next/cache npm run build
 
+# --- Etapa 2b: Migrador (aplica migraciones de Prisma antes de levantar la app) ---
+FROM builder AS migrador
+ENV NODE_ENV=production
+CMD ["node", "scripts/migrar.mjs"]
+
 # --- Etapa 3: El entorno de ejecución más ligero posible (Standalone) ---
 FROM node:22.16-alpine AS runner
 WORKDIR /app
+RUN apk add --no-cache tzdata
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1

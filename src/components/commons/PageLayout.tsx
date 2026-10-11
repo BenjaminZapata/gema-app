@@ -1,8 +1,15 @@
+"use client";
+
 import React from "react";
 import { Box } from "@mui/material";
+import { usePathname } from "next/navigation";
 import { Navbar } from "../navbar/Navbar";
+import { RUTAS_PUBLICAS } from "@/lib/auth/cliente";
 
 export const PageLayout = ({ children }: { children: React.ReactNode }) => {
+  const pathname = usePathname();
+  if (pathname && RUTAS_PUBLICAS.includes(pathname)) return <>{children}</>;
+
   return (
     <Box display={"flex"}>
       <Navbar />

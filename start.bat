@@ -11,7 +11,7 @@ echo ======================================================
 echo.
 
 :: 2. Actualiza el repositorio sin sobrescribir cambios locales
-echo [1/3] Conectando con el repositorio remoto...
+echo [1/6] Conectando con el repositorio remoto...
 git fetch origin master
 git switch master
 if errorlevel 1 (
@@ -72,28 +72,58 @@ endlocal
 
 echo.
 echo ======================================================
-echo           RECONSTRUYENDO E INICIANDO DOCKER           
+echo      RESPALDO, MIGRACION E INICIO DE LA APLICACION
 echo ======================================================
 echo.
 
-:: 3. Levanta los contenedores usando la configuración de producción
-echo [2/3] Verificando cambios en el proyecto...
-docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build --remove-orphans
+echo [2/6] Preparando configuracion...
+powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\preparar-env.ps1"
 if errorlevel 1 (
-  echo ERROR: Docker Compose falló al iniciar.
+  echo ERROR: No se pudo preparar .env.production.
+  pause
+  exit /b 1
+)
+
+echo [3/6] Respaldando la base de datos...
+powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\respaldar.ps1"
+if errorlevel 1 (
+  echo ERROR: No se pudo respaldar la base. No se aplico ningun cambio.
+  pause
+  exit /b 1
+)
+
+echo [4/6] Construyendo imagenes...
+docker compose -f docker-compose.prod.yml --env-file .env.production --profile herramientas build
+if errorlevel 1 (
+  echo ERROR: Fallo la construccion de las imagenes. No se aplico ningun cambio a la base.
+  pause
+  exit /b 1
+)
+
+echo [5/6] Aplicando cambios a la base de datos...
+docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrador
+if errorlevel 1 (
+  echo ERROR: Fallo la migracion. El respaldo de hoy esta en la carpeta respaldos.
+  pause
+  exit /b 1
+)
+
+echo [6/6] Iniciando la aplicacion...
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --remove-orphans next-app
+if errorlevel 1 (
+  echo ERROR: Docker Compose fallo al iniciar.
   pause
   exit /b 1
 )
 
 echo.
 echo ======================================================
-echo   ¡PROYECTO EN EJECUCIÓN EXITOSAMENTE EN PRODUCCIÓN!
+echo   PROYECTO EN EJECUCION EN PRODUCCION
 echo   Puedes acceder en: http://localhost:3000
 echo ======================================================
 echo.
 
-:: 4. Limpieza en segundo plano para que no se tranque la terminal en Windows
-echo [3/3] Liberando espacio en disco en segundo plano...
+echo Liberando espacio en disco en segundo plano...
 start /b docker image prune -af --filter "until=24h"
 
 pause

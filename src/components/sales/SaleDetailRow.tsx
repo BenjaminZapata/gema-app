@@ -135,6 +135,9 @@ export const SaleDetailRow = ({
                 {day} de {months[month].slice(0, 3).toUpperCase()}
               </Typography>
               <Typography>{time}</Typography>
+              <Typography fontSize="12px" color="text.secondary">
+                {sale.usuario?.nombre ?? "—"}
+              </Typography>
             </Box>
           </Box>
         </TableCell>
