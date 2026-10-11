@@ -18,11 +18,11 @@ model categorias {
 }
 
 model detalledeventas {
-  id              Int       @id @default(autoincrement())
-  ventacodigo     Int
-  productocodigo  String
-  cantidad        Int
-  preciounitario  Int
+  id             Int    @id @default(autoincrement())
+  ventacodigo    Int
+  productocodigo String
+  cantidad       Int
+  preciounitario Int
 
   venta    ventas    @relation(fields: [ventacodigo], references: [id])
   producto productos @relation(fields: [productocodigo], references: [id])
@@ -43,24 +43,27 @@ enum TipoGasto {
 }
 
 model gastos {
-  id             Int       @id @default(autoincrement())
-  nombre         String
-  tipo           TipoGasto
-  fecha          DateTime @db.DateTime(3)
-  observaciones  String?
-  total          Int
+  id            Int       @id @default(autoincrement())
+  nombre        String
+  tipo          TipoGasto
+  fecha         DateTime  @db.DateTime(3)
+  observaciones String?
+  total         Int
+  usuarioId     Int?
+
+  usuario usuarios? @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
 }
 
 model mediosdepago {
-  id             Int     @id @default(autoincrement())
-  nombre         String
-  observaciones  String?
+  id            Int     @id @default(autoincrement())
+  nombre        String
+  observaciones String?
 
-  ventas         ventas[]
+  ventas ventas[]
 }
 
 model productos {
-  id                String       @id
+  id                String    @id
   nombre            String
   categoria         Int
   preciocompra      Int
@@ -71,15 +74,15 @@ model productos {
   fechavencimiento  DateTime? @db.DateTime(3)
   proveedor         Int
   observaciones     String?
-  fechamodificacion DateTime @db.DateTime(3)
+  fechamodificacion DateTime  @db.DateTime(3)
 
-  categoria_fk categorias @relation(fields: [categoria], references: [id])
-  proveedor_fk proveedor  @relation(fields: [proveedor], references: [id])
+  categoria_fk categorias        @relation(fields: [categoria], references: [id])
+  proveedor_fk proveedor         @relation(fields: [proveedor], references: [id])
   ventas       detalledeventas[]
 }
 
 model proveedor {
-  id        Int     @id @default(autoincrement())
+  id        Int    @id @default(autoincrement())
   direccion String
   nombre    String
   telefono  String
@@ -89,11 +92,34 @@ model proveedor {
 }
 
 model ventas {
-  id            Int              @id @default(autoincrement())
-  mediosdepago  Int
-  total         Int
-  fecha         DateTime @db.DateTime(3)
+  id           Int      @id @default(autoincrement())
+  mediosdepago Int
+  total        Int
+  fecha        DateTime @db.DateTime(3)
+  usuarioId    Int?
 
   mediodepago mediosdepago      @relation(fields: [mediosdepago], references: [id])
   detalles    detalledeventas[]
+  usuario     usuarios?         @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+}
+
+enum Rol {
+  DUENO
+  GERENTE
+  EMPLEADO
+}
+
+model usuarios {
+  id               Int       @id @default(autoincrement())
+  nombre           String    @unique
+  rol              Rol
+  claveHash        String
+  activo           Boolean   @default(true)
+  intentosFallidos Int       @default(0)
+  bloqueadoHasta   DateTime? @db.DateTime(3)
+  creado           DateTime  @default(now()) @db.DateTime(3)
+  ultimoLogin      DateTime? @db.DateTime(3)
+
+  ventas ventas[]
+  gastos gastos[]
 }
