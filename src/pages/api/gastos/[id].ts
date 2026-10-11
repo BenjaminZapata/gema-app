@@ -4,12 +4,13 @@ import { conPermiso, type ReqConUsuario } from "@/lib/auth/conPermiso";
 import { filtroGastos, puedeModificarGasto, puedeUsarTipo } from "@/lib/auth/gastos";
 import { gastoUpdateSchema } from "@/types/gastosSchemas";
 import { INCLUIR_USUARIO } from "./index";
+import { responderErrorInterno } from "@/lib/errores";
 
 async function handler(req: ReqConUsuario, res: NextApiResponse) {
   const idParam = req.query.id;
   if (Array.isArray(idParam)) return res.status(400).json({ error: "Se recibió más de un ID" });
   const id = Number(idParam);
-  if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: "ID inválido" });
 
   try {
     if (req.method === "GET") {
@@ -39,7 +40,7 @@ async function handler(req: ReqConUsuario, res: NextApiResponse) {
     await prisma.gastos.delete({ where: { id } });
     return res.status(200).json({ message: "Gasto eliminado" });
   } catch (error) {
-    return res.status(500).json({ error: "Hubo un problema en la llamada", data: error instanceof Error ? error.message : error });
+    return responderErrorInterno(res, error);
   }
 }
 

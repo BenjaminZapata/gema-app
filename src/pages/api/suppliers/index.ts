@@ -2,6 +2,7 @@ import { conPermiso } from "@/lib/auth/conPermiso";
 import { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "../../../lib/prisma";
 import { SupplierTypes } from "@/types/CommonTypes";
+import { responderErrorInterno } from "@/lib/errores";
 
 async function handler(
   req: NextApiRequest,
@@ -27,10 +28,7 @@ async function handler(
         break;
     }
   } catch (error) {
-    res.status(500).json({
-      error: "Hubo un problema en la llamada",
-      data: error instanceof Error ? error.message : error,
-    });
+    return responderErrorInterno(res, error);
   }
 }
 

@@ -2,6 +2,7 @@ import { NextApiResponse } from "next";
 import { conPermiso, type ReqConUsuario } from "@/lib/auth/conPermiso";
 import { prisma } from "../../../lib/prisma";
 import { SaleProductDetailsTypes } from "@/types/CommonTypes";
+import { responderErrorInterno } from "@/lib/errores";
 
 interface SaleRequestBody {
   detalles: SaleProductDetailsTypes[];
@@ -41,7 +42,7 @@ async function handler(
           !Array.isArray(detalles) ||
           detalles.length == 0
         ) {
-          res.status(400).json({
+          return res.status(400).json({
             error:
               "Faltan campos requeridos o los detalles de la venta están vacíos.",
           });
@@ -153,9 +154,7 @@ async function handler(
         break;
     }
   } catch (error) {
-    res
-      .status(500)
-      .json({ error: "Hubo un problema en la llamada", data: error });
+    return responderErrorInterno(res, error);
   }
 }
 
