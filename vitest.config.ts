@@ -8,5 +8,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    // Las pruebas *.db.test.ts necesitan la base de desarrollo: npm run test:db (vitest.db.config.ts)
+    exclude: ["src/**/*.db.test.ts", "node_modules/**"],
   },
 });
