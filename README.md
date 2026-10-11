@@ -102,3 +102,11 @@ Para ejecutar este proyecto en tu entorno local, sigue estos pasos generales:
     ```
 
 > Nota: este repositorio ignora archivos `.env*`, por lo que las credenciales de producción no se deben subir a Git.
+
+## Respaldos y restauración
+
+Cada vez que se ejecuta `start.bat`, antes de aplicar cualquier cambio a la base se genera un respaldo completo en `respaldos\gema-AAAAMMDD-HHMMSS.sql`. Si el respaldo falla, el despliegue se detiene sin tocar la base.
+
+Para restaurar un respaldo (reemplaza los datos actuales por los del archivo):
+
+    mysql -u root -p gema < respaldos\gema-AAAAMMDD-HHMMSS.sql
