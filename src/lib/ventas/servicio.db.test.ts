@@ -3,7 +3,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { MENSAJE_DEBAJO_COSTO } from "./calculos";
-import { anularVenta, crearVenta, ErrorDeVenta, MENSAJE_PAGOS_FACTURADOS, modificarVenta, obtenerVenta } from "./servicio";
+import { anularVenta, crearVenta, ErrorDeVenta, listarFacturacion, marcarFacturado, MENSAJE_PAGOS_FACTURADOS, modificarVenta, obtenerVenta } from "./servicio";
+import type { NextApiRequest, NextApiResponse } from "next";
+import { firmarSesion, secretoSesion } from "@/lib/auth/sesion";
+import borrarMedio from "@/pages/api/paymentmethods/[id]";
 
 const PREFIJO = "PRUEBA-F2";
 const ctx = { usuarioId: 0, efectivo: 0, tarjeta: 0 };
@@ -170,5 +173,68 @@ describe("modificarVenta", () => {
     const id = await ventaDeA();
     await anularVenta(id, "x", ctx.usuarioId);
     await expect(modificarVenta(id, { factura: null }, ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe("facturación", () => {
+  it("lista pendientes por grupo, excluye anuladas y manda las que piden factura a su lista", async () => {
+    const comun = await ventaDeA();
+    const anulada = await ventaDeA();
+    await anularVenta(anulada, "x", ctx.usuarioId);
+    const conFactura = await crearVenta(
+      {
+        lineas: [{ productoId: `${PREFIJO}-B`, cantidad: 1, descuentoCentesimos: 0 }],
+        pagos: [{ medioId: ctx.tarjeta, monto: 1000 }],
+        factura: { email: "a@b.com" },
+      },
+      ctx.usuarioId
+    );
+    const datos = await listarFacturacion();
+    const ventasEnGrupos = datos.grupos.flatMap((g) => g.ventaIds);
+    expect(ventasEnGrupos).toContain(comun);
+    expect(ventasEnGrupos).not.toContain(anulada);
+    expect(ventasEnGrupos).not.toContain(conFactura);
+    expect(datos.solicitadas.map((v) => v.id)).toContain(conFactura);
+  });
+
+  it("marcar y desmarcar cambia solo esos renglones", async () => {
+    const a = await ventaDeA();
+    const b = await ventaDeA();
+    const pagoA = await prisma.pagosventa.findFirstOrThrow({ where: { ventaId: a } });
+    expect(await marcarFacturado([pagoA.id], true, ctx.usuarioId)).toBe(1);
+    expect((await obtenerVenta(a))?.estadoFacturacion).toBe("FACTURADA");
+    expect((await obtenerVenta(b))?.estadoFacturacion).toBe("PENDIENTE");
+    const marcado = await prisma.pagosventa.findUniqueOrThrow({ where: { id: pagoA.id } });
+    expect(marcado.facturadoPorId).toBe(ctx.usuarioId);
+    expect((await listarFacturacion()).facturados.flatMap((g) => g.pagoIds)).toContain(pagoA.id);
+
+    expect(await marcarFacturado([pagoA.id], false, ctx.usuarioId)).toBe(1);
+    expect((await obtenerVenta(a))?.estadoFacturacion).toBe("PENDIENTE");
+  });
+
+  it("no marca como facturados pagos de ventas anuladas", async () => {
+    const id = await ventaDeA();
+    await anularVenta(id, "x", ctx.usuarioId);
+    const pago = await prisma.pagosventa.findFirstOrThrow({ where: { ventaId: id } });
+    expect(await marcarFacturado([pago.id], true, ctx.usuarioId)).toBe(0);
+  });
+});
+
+describe("borrar un medio de pago", () => {
+  it("si tiene ventas responde 409 con un mensaje claro", async () => {
+    await ventaDeA();
+    const u = await prisma.usuarios.findFirstOrThrow({ where: { rol: "DUENO", activo: true } });
+    const token = await firmarSesion({ id: u.id, rol: u.rol, version: u.sesionVersion }, secretoSesion());
+    const res = {
+      statusCode: 200,
+      body: undefined as unknown,
+      status(c: number) { res.statusCode = c; return res; },
+      json(b: unknown) { res.body = b; return res; },
+      setHeader() { return res; },
+    };
+    const req = { method: "DELETE", query: { id: String(ctx.efectivo) }, cookies: { gema_sesion: token } } as unknown as NextApiRequest;
+    await borrarMedio(req, res as unknown as NextApiResponse);
+    expect(res.statusCode).toBe(409);
+    expect(res.body).toEqual({ error: "Ese medio de pago tiene ventas registradas" });
   });
 });

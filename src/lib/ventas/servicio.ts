@@ -6,6 +6,7 @@ import type { CrearVentaDatos, ModificarVentaDatos } from "@/types/ventasSchemas
 import type { VentaLectura } from "@/types/ventas";
 import { calcularVenta, MENSAJE_DEBAJO_COSTO, validarDescuento, validarPagos } from "./calculos";
 import { aVentaLectura, SELECT_VENTA } from "./consultas";
+import { agruparPorDiaYMedio, type GrupoFacturacion } from "./facturacion";
 
 export class ErrorDeVenta extends Error {
   constructor(public status: 400 | 404 | 409, mensaje: string) {
@@ -163,4 +164,48 @@ export async function modificarVenta(id: number, datos: ModificarVentaDatos, usu
       },
     });
   });
+}
+
+export interface DatosFacturacion {
+  grupos: GrupoFacturacion[];
+  solicitadas: VentaLectura[];
+  facturados: GrupoFacturacion[];
+}
+
+const INCLUIR_PARA_AGRUPAR = { medio: { select: { nombre: true } }, venta: { select: { fecha: true } } } as const;
+
+function paraAgrupar(p: { id: number; ventaId: number; medioId: number; monto: number; medio: { nombre: string }; venta: { fecha: Date } }) {
+  return { pagoId: p.id, ventaId: p.ventaId, fecha: p.venta.fecha, medioId: p.medioId, medioNombre: p.medio.nombre, monto: p.monto };
+}
+
+export async function listarFacturacion(ahora = new Date()): Promise<DatosFacturacion> {
+  const pendientes = await prisma.pagosventa.findMany({
+    where: { facturado: false, venta: { estado: "ACTIVA", solicitaFactura: false } },
+    include: INCLUIR_PARA_AGRUPAR,
+  });
+  const solicitadas = await prisma.ventas.findMany({
+    where: { estado: "ACTIVA", solicitaFactura: true, pagos: { some: { facturado: false } } },
+    select: SELECT_VENTA,
+    orderBy: { fecha: "asc" },
+  });
+  const desde = new Date(ahora.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const facturados = await prisma.pagosventa.findMany({
+    where: { facturado: true, facturadoEn: { gte: desde } },
+    include: INCLUIR_PARA_AGRUPAR,
+  });
+  return {
+    grupos: agruparPorDiaYMedio(pendientes.map(paraAgrupar)),
+    solicitadas: solicitadas.map(aVentaLectura),
+    facturados: agruparPorDiaYMedio(facturados.map(paraAgrupar)),
+  };
+}
+
+export async function marcarFacturado(pagoIds: number[], facturado: boolean, usuarioId: number): Promise<number> {
+  const resultado = await prisma.pagosventa.updateMany({
+    where: { id: { in: pagoIds }, ...(facturado ? { venta: { estado: "ACTIVA" } } : {}) },
+    data: facturado
+      ? { facturado: true, facturadoEn: new Date(), facturadoPorId: usuarioId }
+      : { facturado: false, facturadoEn: null, facturadoPorId: null },
+  });
+  return resultado.count;
 }

@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { conPermiso } from "@/lib/auth/conPermiso";
 import { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "../../../lib/prisma";
@@ -21,6 +22,9 @@ async function handler(
         break;
     }
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+      return res.status(409).json({ error: "Ese medio de pago tiene ventas registradas" });
+    }
     return responderErrorInterno(res, error);
   }
 }
