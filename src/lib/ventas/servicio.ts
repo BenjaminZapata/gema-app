@@ -2,7 +2,7 @@
 import type { NextApiResponse } from "next";
 import { prisma } from "@/lib/prisma";
 import { responderErrorInterno } from "@/lib/errores";
-import type { CrearVentaDatos } from "@/types/ventasSchemas";
+import type { CrearVentaDatos, ModificarVentaDatos } from "@/types/ventasSchemas";
 import type { VentaLectura } from "@/types/ventas";
 import { calcularVenta, MENSAJE_DEBAJO_COSTO, validarDescuento, validarPagos } from "./calculos";
 import { aVentaLectura, SELECT_VENTA } from "./consultas";
@@ -105,4 +105,62 @@ export async function obtenerVenta(id: number): Promise<VentaLectura | null> {
 export async function listarVentas(): Promise<VentaLectura[]> {
   const ventas = await prisma.ventas.findMany({ select: SELECT_VENTA, orderBy: { fecha: "desc" } });
   return ventas.map(aVentaLectura);
+}
+
+export const MENSAJE_PAGOS_FACTURADOS = "Hay pagos ya facturados: desmarcalos en Facturación antes de cambiarlos.";
+
+export async function anularVenta(id: number, motivo: string, usuarioId: number) {
+  return prisma.$transaction(async (tx) => {
+    // updateMany con estado ACTIVA: dos anulaciones simultáneas no devuelven el stock dos veces.
+    const anulada = await tx.ventas.updateMany({
+      where: { id, estado: "ACTIVA" },
+      data: { estado: "ANULADA", anuladaEn: new Date(), anuladaPorId: usuarioId, motivoAnulacion: motivo },
+    });
+    if (anulada.count === 0) {
+      const existe = await tx.ventas.findUnique({ where: { id }, select: { id: true } });
+      throw existe ? new ErrorDeVenta(409, "La venta ya está anulada") : new ErrorDeVenta(404, "Venta no encontrada");
+    }
+    const detalles = await tx.detalledeventas.findMany({ where: { ventacodigo: id } });
+    for (const d of detalles) {
+      await tx.productos.update({
+        where: { id: d.productocodigo },
+        data: { stock: { increment: d.cantidad }, fechamodificacion: new Date() },
+      });
+    }
+    const requiereNotaCredito = (await tx.pagosventa.count({ where: { ventaId: id, facturado: true } })) > 0;
+    if (requiereNotaCredito) await tx.ventas.update({ where: { id }, data: { requiereNotaCredito: true } });
+    return { requiereNotaCredito };
+  });
+}
+
+export async function modificarVenta(id: number, datos: ModificarVentaDatos, usuarioId: number) {
+  await prisma.$transaction(async (tx) => {
+    const venta = await tx.ventas.findUnique({ where: { id }, include: { pagos: true } });
+    if (!venta) throw new ErrorDeVenta(404, "Venta no encontrada");
+    if (venta.estado === "ANULADA") throw new ErrorDeVenta(409, "No se puede modificar una venta anulada");
+    if (venta.pagos.some((p) => p.facturado)) throw new ErrorDeVenta(409, MENSAJE_PAGOS_FACTURADOS);
+
+    if (datos.pagos) {
+      const error = validarPagos(venta.total, datos.pagos);
+      if (error) throw new ErrorDeVenta(400, error);
+      await validarMedios(tx, datos.pagos.map((p) => p.medioId));
+      // Solo se borran renglones sin facturar; si alguien facturó en el medio, la cuenta no coincide y se aborta.
+      const borrados = await tx.pagosventa.deleteMany({ where: { ventaId: id, facturado: false } });
+      if (borrados.count !== venta.pagos.length) throw new ErrorDeVenta(409, MENSAJE_PAGOS_FACTURADOS);
+      await tx.pagosventa.createMany({ data: datos.pagos.map((p) => ({ ventaId: id, medioId: p.medioId, monto: p.monto })) });
+    }
+
+    await tx.ventas.update({
+      where: { id },
+      data: {
+        modificadaEn: new Date(),
+        modificadaPorId: usuarioId,
+        ...(datos.factura === undefined
+          ? {}
+          : datos.factura === null
+            ? { solicitaFactura: false, facturaEmail: null, facturaCuitRazon: null }
+            : { solicitaFactura: true, facturaEmail: datos.factura.email, facturaCuitRazon: datos.factura.cuitRazon || null }),
+      },
+    });
+  });
 }

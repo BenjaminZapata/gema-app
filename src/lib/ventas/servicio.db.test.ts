@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { MENSAJE_DEBAJO_COSTO } from "./calculos";
-import { crearVenta, ErrorDeVenta, obtenerVenta } from "./servicio";
+import { anularVenta, crearVenta, ErrorDeVenta, MENSAJE_PAGOS_FACTURADOS, modificarVenta, obtenerVenta } from "./servicio";
 
 const PREFIJO = "PRUEBA-F2";
 const ctx = { usuarioId: 0, efectivo: 0, tarjeta: 0 };
@@ -105,5 +105,70 @@ describe("crearVenta", () => {
     const rechazo = resultados.find((r) => r.status === "rejected") as PromiseRejectedResult;
     expect(String(rechazo.reason.message)).toContain("Stock insuficiente");
     expect(await stockDe(`${PREFIJO}-B`)).toBe(0);
+  });
+});
+
+async function ventaDeA(descuentoCentesimos = 0) {
+  return crearVenta(
+    { lineas: [{ productoId: `${PREFIJO}-A`, cantidad: 2, descuentoCentesimos }], pagos: [{ medioId: ctx.efectivo, monto: 20000 }] },
+    ctx.usuarioId
+  );
+}
+
+describe("anularVenta", () => {
+  it("devuelve el stock, guarda motivo y usuario, y no permite anular dos veces", async () => {
+    const id = await ventaDeA();
+    expect(await stockDe(`${PREFIJO}-A`)).toBe(3);
+    expect(await anularVenta(id, "Error de carga", ctx.usuarioId)).toEqual({ requiereNotaCredito: false });
+    expect(await stockDe(`${PREFIJO}-A`)).toBe(5);
+    const venta = await obtenerVenta(id);
+    expect(venta).toMatchObject({ estado: "ANULADA", motivoAnulacion: "Error de carga", anuladaPor: { id: ctx.usuarioId } });
+    await expect(anularVenta(id, "otra vez", ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
+    expect(await stockDe(`${PREFIJO}-A`)).toBe(5);
+  });
+
+  it("si algún pago estaba facturado marca que requiere nota de crédito", async () => {
+    const id = await ventaDeA();
+    await prisma.pagosventa.updateMany({ where: { ventaId: id }, data: { facturado: true } });
+    expect(await anularVenta(id, "Devolución", ctx.usuarioId)).toEqual({ requiereNotaCredito: true });
+    expect((await obtenerVenta(id))?.requiereNotaCredito).toBe(true);
+  });
+
+  it("una venta inexistente da 404", async () => {
+    await expect(anularVenta(999999999, "x", ctx.usuarioId)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("modificarVenta", () => {
+  it("cambia el reparto de pagos y los datos de factura, y registra quién", async () => {
+    const id = await ventaDeA();
+    await modificarVenta(
+      id,
+      { pagos: [{ medioId: ctx.efectivo, monto: 15000 }, { medioId: ctx.tarjeta, monto: 5000 }], factura: { email: "cliente@mail.com" } },
+      ctx.usuarioId
+    );
+    const venta = await obtenerVenta(id);
+    expect(venta?.pagos.map((p) => [p.medio.id, p.monto])).toEqual([[ctx.efectivo, 15000], [ctx.tarjeta, 5000]]);
+    expect(venta).toMatchObject({ solicitaFactura: true, facturaEmail: "cliente@mail.com" });
+    const fila = await prisma.ventas.findUniqueOrThrow({ where: { id } });
+    expect(fila.modificadaPorId).toBe(ctx.usuarioId);
+  });
+
+  it("rechaza pagos que no suman el total", async () => {
+    const id = await ventaDeA();
+    await expect(modificarVenta(id, { pagos: [{ medioId: ctx.efectivo, monto: 100 }] }, ctx.usuarioId)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("no permite tocar pagos ni factura si hay renglones facturados", async () => {
+    const id = await ventaDeA();
+    await prisma.pagosventa.updateMany({ where: { ventaId: id }, data: { facturado: true } });
+    await expect(modificarVenta(id, { pagos: [{ medioId: ctx.tarjeta, monto: 20000 }] }, ctx.usuarioId)).rejects.toThrow(MENSAJE_PAGOS_FACTURADOS);
+    await expect(modificarVenta(id, { factura: null }, ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("no permite modificar una venta anulada", async () => {
+    const id = await ventaDeA();
+    await anularVenta(id, "x", ctx.usuarioId);
+    await expect(modificarVenta(id, { factura: null }, ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
   });
 });
