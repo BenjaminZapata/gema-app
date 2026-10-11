@@ -76,4 +76,4 @@ async function handler(
   }
 }
 
-export default conPermiso({ DELETE: "ventas.eliminar" }, handler);
+export default conPermiso({ DELETE: "ventas.anular" }, handler);
