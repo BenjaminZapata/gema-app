@@ -18,11 +18,14 @@ model categorias {
 }
 
 model detalledeventas {
-  id             Int    @id @default(autoincrement())
-  ventacodigo    Int
-  productocodigo String
-  cantidad       Int
-  preciounitario Int
+  id                  Int    @id @default(autoincrement())
+  ventacodigo         Int
+  productocodigo      String
+  cantidad            Int
+  preciounitario      Int
+  descuentoCentesimos Int    @default(0)
+  subtotal            Int    @default(0)
+  costounitario       Int    @default(0)
 
   venta    ventas    @relation(fields: [ventacodigo], references: [id])
   producto productos @relation(fields: [productocodigo], references: [id])
@@ -60,6 +63,7 @@ model mediosdepago {
   observaciones String?
 
   ventas ventas[]
+  pagos  pagosventa[]
 }
 
 model productos {
@@ -91,16 +95,51 @@ model proveedor {
   productos productos[]
 }
 
-model ventas {
-  id           Int      @id @default(autoincrement())
-  mediosdepago Int
-  total        Int
-  fecha        DateTime @db.DateTime(3)
-  usuarioId    Int?
+enum EstadoVenta {
+  ACTIVA
+  ANULADA
+}
 
-  mediodepago mediosdepago      @relation(fields: [mediosdepago], references: [id])
-  detalles    detalledeventas[]
-  usuario     usuarios?         @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+model ventas {
+  id                  Int         @id @default(autoincrement())
+  mediosdepago        Int?
+  total               Int
+  fecha               DateTime    @db.DateTime(3)
+  usuarioId           Int?
+  estado              EstadoVenta @default(ACTIVA)
+  anuladaEn           DateTime?   @db.DateTime(3)
+  anuladaPorId        Int?
+  motivoAnulacion     String?     @db.VarChar(255)
+  requiereNotaCredito Boolean     @default(false)
+  solicitaFactura     Boolean     @default(false)
+  facturaEmail        String?     @db.VarChar(191)
+  facturaCuitRazon    String?     @db.VarChar(191)
+  modificadaEn        DateTime?   @db.DateTime(3)
+  modificadaPorId     Int?
+
+  mediodepago   mediosdepago?     @relation(fields: [mediosdepago], references: [id], onDelete: Restrict)
+  detalles      detalledeventas[]
+  pagos         pagosventa[]
+  usuario       usuarios?         @relation("VentaUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+  anuladaPor    usuarios?         @relation("VentaAnuladaPor", fields: [anuladaPorId], references: [id], onDelete: Restrict)
+  modificadaPor usuarios?         @relation("VentaModificadaPor", fields: [modificadaPorId], references: [id], onDelete: Restrict)
+}
+
+model pagosventa {
+  id             Int       @id @default(autoincrement())
+  ventaId        Int
+  medioId        Int
+  monto          Int
+  facturado      Boolean   @default(false)
+  facturadoEn    DateTime? @db.DateTime(3)
+  facturadoPorId Int?
+
+  venta        ventas       @relation(fields: [ventaId], references: [id])
+  medio        mediosdepago @relation(fields: [medioId], references: [id])
+  facturadoPor usuarios?    @relation(fields: [facturadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([ventaId])
+  @@index([facturado, medioId])
 }
 
 enum Rol {
@@ -121,6 +160,9 @@ model usuarios {
   ultimoLogin      DateTime? @db.DateTime(3)
   sesionVersion    Int       @default(0)
 
-  ventas ventas[]
-  gastos gastos[]
+  ventas            ventas[]     @relation("VentaUsuario")
+  ventasAnuladas    ventas[]     @relation("VentaAnuladaPor")
+  ventasModificadas ventas[]     @relation("VentaModificadaPor")
+  pagosFacturados   pagosventa[]
+  gastos            gastos[]
 }
