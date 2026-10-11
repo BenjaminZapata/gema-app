@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "@/lib/prisma";
 import { hashearClave, MAX_INTENTOS } from "@/lib/auth/claves";
-import handler from "./login";
+import handler from "@/pages/api/auth/login";
 
 const NOMBRE = "Prueba Concurrencia Login";
 

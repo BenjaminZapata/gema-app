@@ -47,7 +47,7 @@ export default function UsuariosPage() {
               <TableCell>
                 <Chip size="small" label={u.activo ? "Activo" : "Inactivo"} color={u.activo ? "success" : "default"} />
               </TableCell>
-              <TableCell>{u.ultimoLogin ? new Date(u.ultimoLogin).toLocaleString("es-AR") : "—"}</TableCell>
+              <TableCell>{u.ultimoLogin ? new Date(u.ultimoLogin).toLocaleString("es-AR", { hourCycle: "h23" }) : "—"}</TableCell>
               <TableCell>
                 <Button size="small" onClick={() => setDialogo({ abierto: true, usuario: u })} aria-label={`Editar ${u.nombre}`}>
                   <EditIcon fontSize="small" />
