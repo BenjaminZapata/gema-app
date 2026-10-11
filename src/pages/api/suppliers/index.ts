@@ -1,8 +1,9 @@
+import { conPermiso } from "@/lib/auth/conPermiso";
 import { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "../../../lib/prisma";
 import { SupplierTypes } from "@/types/CommonTypes";
 
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
@@ -32,3 +33,5 @@ export default async function handler(
     });
   }
 }
+
+export default conPermiso({ GET: "catalogo.leer", POST: "catalogo.editar" }, handler);

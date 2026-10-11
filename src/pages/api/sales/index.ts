@@ -1,4 +1,5 @@
-import { NextApiRequest, NextApiResponse } from "next";
+import { NextApiResponse } from "next";
+import { conPermiso, type ReqConUsuario } from "@/lib/auth/conPermiso";
 import { prisma } from "../../../lib/prisma";
 import { SaleProductDetailsTypes } from "@/types/CommonTypes";
 
@@ -9,8 +10,8 @@ interface SaleRequestBody {
   total: number;
 }
 
-export default async function handler(
-  req: NextApiRequest,
+async function handler(
+  req: ReqConUsuario,
   res: NextApiResponse
 ) {
   const data: SaleRequestBody = req.body;
@@ -21,6 +22,7 @@ export default async function handler(
           include: {
             detalles: true,
             mediodepago: true,
+            usuario: { select: { id: true, nombre: true } },
           },
           orderBy: {
             fecha: "desc",
@@ -92,6 +94,7 @@ export default async function handler(
               fecha: fecha,
               total: total,
               mediosdepago: Number(mediosdepago),
+              usuarioId: req.usuario.id,
             },
           });
           //^ Por cada producto dentro de la venta
@@ -137,10 +140,11 @@ export default async function handler(
             include: {
               detalles: {
                 include: {
-                  producto: true,
+                  producto: { select: { id: true, nombre: true, precioventa: true } },
                 },
               },
               mediodepago: true,
+              usuario: { select: { id: true, nombre: true } },
             },
           });
         });
@@ -154,3 +158,5 @@ export default async function handler(
       .json({ error: "Hubo un problema en la llamada", data: error });
   }
 }
+
+export default conPermiso({ GET: "ventas.leer", POST: "ventas.crear" }, handler);

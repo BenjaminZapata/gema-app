@@ -53,6 +53,11 @@ export interface SaleProductDetailsTypes {
   productocodigo: string;
 }
 
+export interface UsuarioRefTypes {
+  id: number;
+  nombre: string;
+}
+
 export interface SalesTypes {
   fecha: string | Date;
   id: number;
@@ -60,6 +65,8 @@ export interface SalesTypes {
   mediodepago?: number;
   total: number;
   detalles?: Array<SaleDetailTypes>;
+  usuarioId?: number | null;
+  usuario?: UsuarioRefTypes | null;
 }
 
 export interface SaleDetailTypes {
