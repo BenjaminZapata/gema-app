@@ -7,6 +7,7 @@ import { Providers } from "@/redux/Providers";
 import { DateProvider } from "@/components/commons/DateProvider";
 import { Toaster } from "sonner";
 import { SalesDataProvider } from "./ventas/SalesContext";
+import { SesionProvider } from "@/components/auth/SesionProvider";
 
 export const metadata: Metadata = {
   title: "Libreria Gema",
@@ -32,7 +33,9 @@ export default function RootLayout({
             <body>
               <main>
                 <ThemeRegistry>
-                  <PageLayout>{children}</PageLayout>
+                  <SesionProvider>
+                    <PageLayout>{children}</PageLayout>
+                  </SesionProvider>
                 </ThemeRegistry>
               </main>
             </body>
