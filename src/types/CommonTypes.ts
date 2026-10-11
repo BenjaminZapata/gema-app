@@ -39,43 +39,12 @@ export interface PaymentMethodsTypes {
   observaciones: string;
 }
 
-export interface ProductSaleDetailsTypes {
-  nombre: string;
-  productocodigo: string;
-  cantidad: number;
-  preciounitario: number;
-}
-
-export interface SaleProductDetailsTypes {
-  cantidad: number;
-  nombre?: string;
-  preciounitario: number;
-  productocodigo: string;
-}
-
 export interface UsuarioRefTypes {
   id: number;
   nombre: string;
 }
 
-export interface SalesTypes {
-  fecha: string | Date;
-  id: number;
-  mediosdepago: number;
-  mediodepago?: number;
-  total: number;
-  detalles?: Array<SaleDetailTypes>;
-  usuarioId?: number | null;
-  usuario?: UsuarioRefTypes | null;
-}
-
-export interface SaleDetailTypes {
-  id: number;
-  ventacodigo: number;
-  productocodigo: string;
-  cantidad: number;
-  preciounitario: number;
-}
+export type { VentaLectura as SalesTypes, DetalleVentaLectura as SaleDetailTypes } from "./ventas";
 
 //! FILTROS LISTA DE PRODUCTOS
 export interface ProductFiltersStateTypes {
