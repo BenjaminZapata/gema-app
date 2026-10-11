@@ -110,3 +110,11 @@ Cada vez que se ejecuta `start.bat`, antes de aplicar cualquier cambio a la base
 Para restaurar un respaldo (reemplaza los datos actuales por los del archivo):
 
     mysql -u root -p gema < respaldos\gema-AAAAMMDD-HHMMSS.sql
+
+## Usuarios y primer ingreso
+
+Después de la primera actualización con usuarios, al abrir `http://localhost:3000` aparece la pantalla **Configuración inicial** para crear el usuario del dueño (contraseña de al menos 8 caracteres). Desde **Usuarios** en el menú lateral, el dueño crea gerentes y empleados (PIN de 4 a 6 números).
+
+- Cada persona entra tocando su tarjeta e ingresando su PIN o contraseña. La sesión dura 12 horas.
+- **Cambiar usuario**, abajo en el menú lateral, vuelve al panel de usuarios.
+- 5 intentos fallidos bloquean al usuario 5 minutos. El dueño o un gerente pueden desbloquearlo cargándole una clave nueva.
