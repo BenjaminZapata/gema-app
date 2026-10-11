@@ -22,6 +22,7 @@ import {
 } from "@mui/material";
 import React, { useEffect, useMemo, useState } from "react";
 import { SaleDetailRow } from "./SaleDetailRow";
+import { usePermiso } from "@/hooks/useSesion";
 
 interface SalesDetailsListTypes {
   paymentMethods: PaymentMethodsTypes[];
@@ -41,6 +42,21 @@ export const SalesDetailsList = ({
   const [expanded, setExpanded] = React.useState<string | false>(false);
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
+  const puedeFiltrarPorUsuario = usePermiso("filtros.porUsuario");
+  const [filtroUsuario, setFiltroUsuario] = useState<string>("");
+
+  const usuariosEnVentas = useMemo(() => {
+    const mapa = new Map<number, string>();
+    sales.forEach((s) => {
+      if (s.usuario) mapa.set(s.usuario.id, s.usuario.nombre);
+    });
+    return Array.from(mapa, ([id, nombre]) => ({ id, nombre }));
+  }, [sales]);
+
+  const ventasFiltradas = useMemo(
+    () => (filtroUsuario ? sales.filter((s) => String(s.usuario?.id ?? "") === filtroUsuario) : sales),
+    [sales, filtroUsuario]
+  );
 
   const firstSaleOfMonthIds = useMemo(() => {
     const earliestByMonth = new Map<string, { id: number; time: number }>();
@@ -62,18 +78,18 @@ export const SalesDetailsList = ({
 
   const paginatedSales = useMemo(
     () =>
-      sales.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
-    [sales, page, rowsPerPage]
+      ventasFiltradas.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
+    [ventasFiltradas, page, rowsPerPage]
   );
 
-  const pageCount = Math.max(1, Math.ceil(sales.length / rowsPerPage));
+  const pageCount = Math.max(1, Math.ceil(ventasFiltradas.length / rowsPerPage));
 
   useEffect(() => {
-    const lastPage = Math.max(0, Math.ceil(sales.length / rowsPerPage) - 1);
+    const lastPage = Math.max(0, Math.ceil(ventasFiltradas.length / rowsPerPage) - 1);
     if (page > lastPage) {
       setPage(lastPage);
     }
-  }, [sales.length, page, rowsPerPage]);
+  }, [ventasFiltradas.length, page, rowsPerPage]);
 
   const handlePaginationChange = (_event: unknown, value: number) => {
     setPage(value - 1);
@@ -109,7 +125,7 @@ export const SalesDetailsList = ({
                 </TableRow>
               </TableHead>
               <TableBody>
-                {sales.length == 0 ? (
+                {ventasFiltradas.length == 0 ? (
                   <TableRow sx={{ width: "100%" }}>
                     <TableCell colSpan={3}>
                       <Typography variant="h5" my={4}>
@@ -130,7 +146,7 @@ export const SalesDetailsList = ({
                         products={products}
                         handleSaleDelete={handleSaleDelete}
                         sale={s}
-                        sales={sales}
+                        sales={ventasFiltradas}
                         isFirstSaleOfMonth={firstSaleOfMonthIds.has(s.id)}
                       />
                     );
@@ -139,6 +155,27 @@ export const SalesDetailsList = ({
               </TableBody>
             </Table>
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", p: 1, mt: 2 }}>
+              {puedeFiltrarPorUsuario && (
+                <FormControl size="small" sx={{ minWidth: 160 }}>
+                  <InputLabel id="filtro-usuario-ventas-label">Usuario</InputLabel>
+                  <Select
+                    labelId="filtro-usuario-ventas-label"
+                    value={filtroUsuario}
+                    label="Usuario"
+                    onChange={(e) => {
+                      setFiltroUsuario(e.target.value as string);
+                      setPage(0);
+                    }}
+                  >
+                    <MenuItem value="">Todos</MenuItem>
+                    {usuariosEnVentas.map((u) => (
+                      <MenuItem key={u.id} value={String(u.id)}>
+                        {u.nombre}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              )}
               <FormControl size="small" sx={{ minWidth: 140 }}>
                 <InputLabel id="rows-per-page-label">Ventas por página</InputLabel>
                 <Select

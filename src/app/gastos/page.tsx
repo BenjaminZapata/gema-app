@@ -17,6 +17,7 @@ import { DeleteGastoDialog } from "@/components/gastos/DeleteGastoDialog";
 import { FiltersDialog } from "@/components/gastos/FiltersDialog";
 import { GastosBarChart } from "@/components/gastos/GastosBarChart";
 import { DeleteForever } from "@mui/icons-material";
+import { usePermiso } from "@/hooks/useSesion";
 
 export default function GastosPage() {
   const [gastos, setGastos] = useState<Array<Gasto & { metodoPago?: string }>>([]);
@@ -28,6 +29,17 @@ export default function GastosPage() {
   const [filterMonths, setFilterMonths] = useState<number>(0);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteGastoId, setDeleteGastoId] = useState<number | null>(null);
+  const veUsuario = usePermiso("gastos.verTodos");
+  const puedeFiltrarPorUsuario = usePermiso("filtros.porUsuario");
+  const [filterUsuario, setFilterUsuario] = useState<string>("");
+
+  const usuarioOptions = useMemo(() => {
+    const mapa = new Map<number, string>();
+    gastos.forEach((g) => {
+      if (g.usuario) mapa.set(g.usuario.id, g.usuario.nombre);
+    });
+    return Array.from(mapa, ([id, nombre]) => ({ id, nombre }));
+  }, [gastos]);
 
   useEffect(() => {
     const loadGastos = async () => {
@@ -74,6 +86,7 @@ export default function GastosPage() {
   const filteredGastos = useMemo(() => {
     let list = gastos;
     if (filterMetodoPago) list = list.filter((g) => g.metodoPago === filterMetodoPago);
+    if (filterUsuario) list = list.filter((g) => String(g.usuario?.id ?? "") === filterUsuario);
     if (filterMonths && filterMonths > 0) {
       const now = new Date();
       const cutoff = new Date(now.getFullYear(), now.getMonth() - filterMonths + 1, 1);
@@ -86,7 +99,7 @@ export default function GastosPage() {
       });
     }
     return list;
-  }, [gastos, filterMetodoPago, filterMonths]);
+  }, [gastos, filterMetodoPago, filterMonths, filterUsuario]);
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(filteredGastos.length / rowsPerPage)), [filteredGastos.length, rowsPerPage]);
 
@@ -181,6 +194,11 @@ export default function GastosPage() {
                         {new Date(gasto.fecha).toLocaleDateString("es-AR")} — {gasto.tipo}
                       </Typography>
                       <Typography variant="body1">Total: ${gasto.total}</Typography>
+                      {veUsuario ? (
+                        <Typography variant="body2" color="text.secondary">
+                          Usuario: {gasto.usuario?.nombre ?? "—"}
+                        </Typography>
+                      ) : null}
                       {gasto.observaciones ? <Typography variant="body2">Observaciones: {gasto.observaciones}</Typography> : null}
                     </Box>
                   </Box>
@@ -208,6 +226,28 @@ export default function GastosPage() {
                         ))}
                       </Select>
                     </FormControl>
+
+                    {puedeFiltrarPorUsuario && (
+                      <FormControl variant="standard" sx={{ minWidth: 160 }}>
+                        <InputLabel id="filter-usuario-label">Usuario</InputLabel>
+                        <Select
+                          labelId="filter-usuario-label"
+                          value={filterUsuario}
+                          label="Usuario"
+                          onChange={(e) => {
+                            setFilterUsuario(e.target.value as string);
+                            setPage(1);
+                          }}
+                        >
+                          <MenuItem value="">Todos</MenuItem>
+                          {usuarioOptions.map((u) => (
+                            <MenuItem key={u.id} value={String(u.id)}>
+                              {u.nombre}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                      </FormControl>
+                    )}
 
                     <FormControl variant="standard" sx={{ minWidth: 140 }}>
                       <InputLabel id="rows-per-page-label">Mostrar</InputLabel>
