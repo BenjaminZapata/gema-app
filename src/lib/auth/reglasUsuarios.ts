@@ -17,6 +17,17 @@ export function dejaSinDueno(p: {
   return eraDuenoActivo && !sigueDuenoActivo && p.otrosDuenosActivos === 0;
 }
 
+// Cambiar la clave, el rol o desactivar al usuario cierra las sesiones que tenga abiertas.
+export function invalidaSesiones(p: {
+  rolActual: Rol;
+  rolNuevo: Rol;
+  activoActual: boolean;
+  activoNuevo: boolean;
+  cambiaClave: boolean;
+}): boolean {
+  return p.cambiaClave || p.rolActual !== p.rolNuevo || p.activoActual !== p.activoNuevo;
+}
+
 export function validarSetup(cantidadUsuarios: number): string | null {
   return cantidadUsuarios > 0 ? "La configuración inicial ya fue realizada" : null;
 }

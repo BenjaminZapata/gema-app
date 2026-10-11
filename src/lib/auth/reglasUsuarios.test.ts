@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dejaSinDueno, puedeGestionar, validarSetup } from "./reglasUsuarios";
+import { dejaSinDueno, invalidaSesiones, puedeGestionar, validarSetup } from "./reglasUsuarios";
 
 describe("puedeGestionar", () => {
   it("el dueño gestiona cualquier rol", () => {
@@ -39,5 +39,17 @@ describe("validarSetup", () => {
   it("solo permite el setup si no hay usuarios", () => {
     expect(validarSetup(0)).toBeNull();
     expect(validarSetup(1)).toBe("La configuración inicial ya fue realizada");
+  });
+});
+
+describe("invalidaSesiones", () => {
+  const base = { rolActual: "EMPLEADO", rolNuevo: "EMPLEADO", activoActual: true, activoNuevo: true, cambiaClave: false } as const;
+  it("no invalida si solo cambia el nombre", () => {
+    expect(invalidaSesiones(base)).toBe(false);
+  });
+  it("invalida si cambia la clave, el rol o se desactiva", () => {
+    expect(invalidaSesiones({ ...base, cambiaClave: true })).toBe(true);
+    expect(invalidaSesiones({ ...base, rolNuevo: "GERENTE" })).toBe(true);
+    expect(invalidaSesiones({ ...base, activoNuevo: false })).toBe(true);
   });
 });

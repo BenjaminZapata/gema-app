@@ -16,7 +16,7 @@ type Handler = (req: ReqConUsuario, res: NextApiResponse) => unknown | Promise<u
 
 export interface DependenciasPermiso {
   secreto: () => string;
-  buscarUsuarioActivo: (id: number) => Promise<UsuarioSesion | null>;
+  buscarUsuarioActivo: (id: number) => Promise<(UsuarioSesion & { sesionVersion: number }) | null>;
 }
 
 export function crearConPermiso(deps: DependenciasPermiso) {
@@ -29,8 +29,11 @@ export function crearConPermiso(deps: DependenciasPermiso) {
       }
       const sesion = await verificarSesion(req.cookies?.[COOKIE_SESION], deps.secreto());
       if (!sesion) return res.status(401).json({ error: "Sesión no válida" });
-      const usuario = await deps.buscarUsuarioActivo(sesion.id);
-      if (!usuario) return res.status(401).json({ error: "Sesión no válida" });
+      const encontrado = await deps.buscarUsuarioActivo(sesion.id);
+      if (!encontrado || encontrado.sesionVersion !== sesion.version) {
+        return res.status(401).json({ error: "Sesión no válida" });
+      }
+      const usuario: UsuarioSesion = { id: encontrado.id, nombre: encontrado.nombre, rol: encontrado.rol };
       if (!puede(usuario.rol, accion)) {
         return res.status(403).json({ error: "No tenés permiso para realizar esta acción" });
       }

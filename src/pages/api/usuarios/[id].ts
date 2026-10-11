@@ -3,9 +3,11 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { conPermiso, type ReqConUsuario } from "@/lib/auth/conPermiso";
 import { hashearClave, requiereClaveNueva, validarClave } from "@/lib/auth/claves";
-import { dejaSinDueno, puedeGestionar } from "@/lib/auth/reglasUsuarios";
+import { dejaSinDueno, invalidaSesiones, puedeGestionar } from "@/lib/auth/reglasUsuarios";
+import { cookieSesion, firmarSesion, secretoSesion } from "@/lib/auth/sesion";
 import { editarUsuarioSchema } from "@/types/usuariosSchemas";
 import { SELECT_USUARIO } from "./index";
+import { esConflictoDeTransaccion, responderErrorInterno } from "@/lib/errores";
 
 async function handler(req: ReqConUsuario, res: NextApiResponse) {
   const id = Number(req.query.id);
@@ -31,39 +33,63 @@ async function handler(req: ReqConUsuario, res: NextApiResponse) {
       if (errorClave) return res.status(400).json({ error: errorClave });
     }
 
-    const otrosDuenosActivos = await prisma.usuarios.count({
-      where: { rol: "DUENO", activo: true, NOT: { id } },
+    const claveHash = datos.clave ? await hashearClave(datos.clave) : null;
+    const cerrarSesiones = invalidaSesiones({
+      rolActual: objetivo.rol,
+      rolNuevo,
+      activoActual: objetivo.activo,
+      activoNuevo,
+      cambiaClave: claveHash !== null,
     });
-    if (
-      dejaSinDueno({
-        rolActual: objetivo.rol,
-        activoActual: objetivo.activo,
-        rolNuevo,
-        activoNuevo,
-        otrosDuenosActivos,
-      })
-    ) {
-      return res.status(409).json({ error: "Tiene que quedar al menos un dueño activo" });
-    }
 
-    const actualizado = await prisma.usuarios.update({
-      where: { id },
-      data: {
-        nombre: datos.nombre,
-        rol: rolNuevo,
-        activo: activoNuevo,
-        ...(datos.clave
-          ? { claveHash: await hashearClave(datos.clave), intentosFallidos: 0, bloqueadoHasta: null }
-          : {}),
+    // Serializable: dos cambios simultáneos no pueden dejar a la vez sin dueño activo.
+    const actualizado = await prisma.$transaction(
+      async (tx) => {
+        const otrosDuenosActivos = await tx.usuarios.count({
+          where: { rol: "DUENO", activo: true, NOT: { id } },
+        });
+        if (
+          dejaSinDueno({
+            rolActual: objetivo.rol,
+            activoActual: objetivo.activo,
+            rolNuevo,
+            activoNuevo,
+            otrosDuenosActivos,
+          })
+        ) {
+          return null;
+        }
+        return tx.usuarios.update({
+          where: { id },
+          data: {
+            nombre: datos.nombre,
+            rol: rolNuevo,
+            activo: activoNuevo,
+            ...(claveHash ? { claveHash, intentosFallidos: 0, bloqueadoHasta: null } : {}),
+            ...(cerrarSesiones ? { sesionVersion: { increment: 1 } } : {}),
+          },
+          select: { ...SELECT_USUARIO, sesionVersion: true },
+        });
       },
-      select: SELECT_USUARIO,
-    });
-    return res.status(200).json(actualizado);
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+    );
+    if (!actualizado) return res.status(409).json({ error: "Tiene que quedar al menos un dueño activo" });
+
+    const { sesionVersion, ...usuario } = actualizado;
+    // Si alguien se modificó a sí mismo y sigue activo, se le renueva la cookie para no echarlo.
+    if (cerrarSesiones && id === req.usuario.id && usuario.activo) {
+      const token = await firmarSesion({ id, rol: usuario.rol, version: sesionVersion }, secretoSesion());
+      res.setHeader("Set-Cookie", cookieSesion(token));
+    }
+    return res.status(200).json(usuario);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return res.status(409).json({ error: "Ya existe un usuario con ese nombre" });
     }
-    return res.status(500).json({ error: "Hubo un problema en la llamada", data: error instanceof Error ? error.message : error });
+    if (esConflictoDeTransaccion(error)) {
+      return res.status(409).json({ error: "Otro cambio se hizo al mismo tiempo, volvé a intentar" });
+    }
+    return responderErrorInterno(res, error);
   }
 }
 

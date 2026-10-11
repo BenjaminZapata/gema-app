@@ -9,6 +9,6 @@ export const conPermiso = crearConPermiso({
   buscarUsuarioActivo: (id) =>
     prisma.usuarios.findFirst({
       where: { id, activo: true },
-      select: { id: true, nombre: true, rol: true },
+      select: { id: true, nombre: true, rol: true, sesionVersion: true },
     }),
 });

@@ -119,6 +119,7 @@ model usuarios {
   bloqueadoHasta   DateTime? @db.DateTime(3)
   creado           DateTime  @default(now()) @db.DateTime(3)
   ultimoLogin      DateTime? @db.DateTime(3)
+  sesionVersion    Int       @default(0)
 
   ventas ventas[]
   gastos gastos[]

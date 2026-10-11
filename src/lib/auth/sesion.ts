@@ -7,6 +7,8 @@ export const DURACION_SESION_SEG = 12 * 60 * 60;
 export interface DatosSesion {
   id: number;
   rol: Rol;
+  // Copia de usuarios.sesionVersion al emitir el token; si en la base cambió, la sesión deja de valer.
+  version?: number;
 }
 
 export function secretoSesion(): string {
@@ -22,7 +24,7 @@ function claveDeFirma(secreto: string): Uint8Array {
 
 export async function firmarSesion(datos: DatosSesion, secreto: string, ahora = new Date()): Promise<string> {
   const iat = Math.floor(ahora.getTime() / 1000);
-  return new SignJWT({ rol: datos.rol })
+  return new SignJWT({ rol: datos.rol, v: datos.version ?? 0 })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(String(datos.id))
     .setIssuedAt(iat)
@@ -34,7 +36,7 @@ export async function verificarSesion(
   token: string | undefined,
   secreto: string,
   ahora = new Date()
-): Promise<DatosSesion | null> {
+): Promise<Required<DatosSesion> | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, claveDeFirma(secreto), {
@@ -43,8 +45,10 @@ export async function verificarSesion(
     });
     const id = Number(payload.sub);
     const rol = payload.rol as Rol;
-    if (!Number.isInteger(id) || !ROLES.includes(rol)) return null;
-    return { id, rol };
+    // Los tokens emitidos antes de existir la versión no traen "v": cuentan como 0.
+    const version = payload.v ?? 0;
+    if (!Number.isInteger(id) || !ROLES.includes(rol) || !Number.isInteger(version)) return null;
+    return { id, rol, version: version as number };
   } catch {
     return null;
   }
