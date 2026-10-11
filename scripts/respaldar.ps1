@@ -1,5 +1,6 @@
 # Respalda la base indicada en DATABASE_URL usando un contenedor mysql:8.4.
 # Sale con 1 si el respaldo falla o queda vacío (start.bat aborta en ese caso).
+# El archivo incluye DROP/CREATE DATABASE: al restaurarlo vuelve exactamente al estado del respaldo.
 param([string]$EnvFile = (Join-Path $PSScriptRoot "..\.env.production"))
 $ErrorActionPreference = "Continue"
 
@@ -20,8 +21,8 @@ New-Item -ItemType Directory -Force $carpeta | Out-Null
 $archivo = "gema-$(Get-Date -Format 'yyyyMMdd-HHmmss').sql"
 
 docker run --rm -v "${carpeta}:/respaldos" -e "MYSQL_PWD=$clave" mysql:8.4 `
-  mysqldump -h $hostDb -P $puerto -u $usuario --single-transaction --routines --no-tablespaces `
-  "--result-file=/respaldos/$archivo" $base
+  mysqldump -h $hostDb -P $puerto -u $usuario --single-transaction --routines --no-tablespaces --add-drop-database `
+  "--result-file=/respaldos/$archivo" --databases $base
 if ($LASTEXITCODE -ne 0) { Write-Host "ERROR: mysqldump fallo"; exit 1 }
 
 $ruta = Join-Path $carpeta $archivo

@@ -107,9 +107,11 @@ Para ejecutar este proyecto en tu entorno local, sigue estos pasos generales:
 
 Cada vez que se ejecuta `start.bat`, antes de aplicar cualquier cambio a la base se genera un respaldo completo en `respaldos\gema-AAAAMMDD-HHMMSS.sql`. Si el respaldo falla, el despliegue se detiene sin tocar la base.
 
-Para restaurar un respaldo (reemplaza los datos actuales por los del archivo):
+Para restaurar un respaldo (borra la base actual y la deja exactamente como estaba al momento del respaldo, incluido el registro de migraciones):
 
-    mysql -u root -p gema < respaldos\gema-AAAAMMDD-HHMMSS.sql
+    mysql -u root -p < respaldos\gema-AAAAMMDD-HHMMSS.sql
+
+No hace falta indicar el nombre de la base: el archivo ya lo incluye.
 
 ## Usuarios y primer ingreso
 
