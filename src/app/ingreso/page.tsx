@@ -31,6 +31,8 @@ export default function IngresoPage() {
     dispatch(getCategories());
     dispatch(getSuppliers());
     dispatch(getProducts());
+    // autoFocus no se aplica al hidratar (al recargar la página): se enfoca a mano.
+    refCodigo.current?.focus();
   }, [dispatch]);
 
   const reiniciar = () => {
