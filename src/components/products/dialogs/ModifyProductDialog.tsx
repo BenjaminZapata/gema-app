@@ -118,10 +118,13 @@ export const ModifyProductDialog = ({
         dataToParse
       ) as UpdateProductFormData;
 
-      await dispatch(modifyProduct(validatedData));
-      await dispatch(getProducts());
-      toast.success(`Producto modificado correctamente`);
-      handleClose();
+      const resultado = await dispatch(modifyProduct(validatedData as unknown as ProductTypes));
+      // Si el servidor rechazó, el formulario queda abierto con lo editado (el motivo ya se mostró).
+      if (modifyProduct.fulfilled.match(resultado)) {
+        await dispatch(getProducts());
+        toast.success(`Producto modificado correctamente`);
+        handleClose();
+      }
     } catch (err) {
       if (err instanceof ZodError) {
         const newErrors: Record<string, string | undefined> = {};

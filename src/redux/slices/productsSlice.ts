@@ -163,15 +163,16 @@ export const getProducts = createAsyncThunk(
   }
 );
 
-export const modifyProduct = createAsyncThunk(
+export const modifyProduct = createAsyncThunk<ProductTypes, ProductTypes, { rejectValue: string }>(
   "products/modifyProducts",
-  async (data: ProductTypes, { rejectWithValue }) => {
+  async (data, { rejectWithValue }) => {
     try {
       const res = await axios.put(`${localURL}/api/products/${data.id}`, data);
       return res.data;
-    } catch (error) {
-      toast.error("ERROR: No se pudo modificar el producto");
-      return rejectWithValue(error.response?.data || "Error desconocido");
+    } catch (e) {
+      const mensaje = mensajeDeError(e, "ERROR: No se pudo modificar el producto");
+      toast.error(mensaje);
+      return rejectWithValue(mensaje);
     }
   }
 );
