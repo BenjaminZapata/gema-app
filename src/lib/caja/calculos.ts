@@ -7,7 +7,12 @@ export function esperadoDeCaja(s: { fondoInicial: number; pagosEfectivo: number;
 
 const enteroNoNegativo = (n: number) => Number.isInteger(n) && n >= 0;
 
-export function validarCierre(d: { esperado: number; contado: number; motivo?: string; quedaParaManana: number }) {
+export function validarCierre(d: {
+  esperado: number;
+  contado: number;
+  motivo?: string;
+  quedaParaManana: number;
+}): { diferencia: number; retiro: number } | { error: string } {
   if (!enteroNoNegativo(d.contado)) return { error: "El efectivo contado tiene que ser un número entero mayor o igual a 0" };
   if (!enteroNoNegativo(d.quedaParaManana)) return { error: "Lo que queda en caja tiene que ser un número entero mayor o igual a 0" };
   if (d.quedaParaManana > d.contado) return { error: "Lo que queda en caja no puede ser más que lo contado" };

@@ -8,6 +8,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Los archivos comparten la base (y la única caja abierta): se corren de a uno.
+    fileParallelism: false,
     include: ["src/**/*.db.test.ts"],
   },
 });
