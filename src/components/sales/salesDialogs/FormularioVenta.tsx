@@ -51,6 +51,7 @@ export const FormularioVenta = ({ carrito, productos, medios }: FormularioVentaP
                     stock={stockDe(fila.productoId)}
                     onCantidad={(c) => carrito.cambiarCantidad(fila.productoId, c)}
                     onDescuento={(d) => carrito.cambiarDescuento(fila.productoId, d)}
+                    onDescuentoInvalido={() => carrito.marcarDescuentoMal(fila.productoId)}
                   />
                 ))
               )}
@@ -63,9 +64,9 @@ export const FormularioVenta = ({ carrito, productos, medios }: FormularioVentaP
         <Typography variant="h5">Total: {formatearPesos(total)}</Typography>
         {total > 0 && <SeccionPagos pagos={carrito.pagos} onChange={carrito.setPagos} total={total} medios={medios} />}
         <SeccionFactura valor={carrito.factura} onChange={carrito.setFactura} />
-        {(carrito.errorPagos || carrito.errorFactura) && filas.length > 0 && (
+        {(carrito.calculo.hayDescuentoInvalido || carrito.errorPagos || carrito.errorFactura) && filas.length > 0 && (
           <Typography fontSize={13} color="error.main">
-            {carrito.errorPagos ?? carrito.errorFactura}
+            {carrito.calculo.hayDescuentoInvalido ? "Corregí el descuento marcado en rojo" : (carrito.errorPagos ?? carrito.errorFactura)}
           </Typography>
         )}
       </Box>

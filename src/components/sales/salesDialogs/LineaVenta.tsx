@@ -9,9 +9,10 @@ interface LineaVentaProps {
   stock: number;
   onCantidad: (cantidad: number) => void;
   onDescuento: (centesimos: number) => void;
+  onDescuentoInvalido: () => void;
 }
 
-export const LineaVenta = ({ fila, stock, onCantidad, onDescuento }: LineaVentaProps) => {
+export const LineaVenta = ({ fila, stock, onCantidad, onDescuento, onDescuentoInvalido }: LineaVentaProps) => {
   const [editandoDescuento, setEditandoDescuento] = useState(fila.descuentoCentesimos > 0);
   const [textoDescuento, setTextoDescuento] = useState(
     fila.descuentoCentesimos ? String(fila.descuentoCentesimos / 100).replace(".", ",") : ""
@@ -23,6 +24,7 @@ export const LineaVenta = ({ fila, stock, onCantidad, onDescuento }: LineaVentaP
     const centesimos = porcentajeACentesimos(texto);
     if (centesimos === null) {
       setErrorDescuento("Entre 0,01 y 100");
+      onDescuentoInvalido();
       return;
     }
     setErrorDescuento(null);

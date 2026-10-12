@@ -5,6 +5,8 @@ export interface LineaCarrito {
   productoId: string;
   cantidad: number;
   descuentoCentesimos: number;
+  // El texto del descuento no es un porcentaje válido: la venta no se puede confirmar hasta corregirlo.
+  descuentoInvalido?: boolean;
 }
 
 export interface PagoCarrito {
@@ -53,6 +55,10 @@ export function cambiarCantidad(lineas: LineaCarrito[], productoId: string, cant
   return lineas.map((l) => (l.productoId === productoId ? { ...l, cantidad } : l));
 }
 
+export function marcarDescuentoInvalido(lineas: LineaCarrito[], productoId: string, invalido: boolean): LineaCarrito[] {
+  return lineas.map((l) => (l.productoId === productoId ? { ...l, descuentoInvalido: invalido } : l));
+}
+
 export function cambiarDescuento(lineas: LineaCarrito[], productoId: string, descuentoCentesimos: number): LineaCarrito[] {
   return lineas.map((l) => (l.productoId === productoId ? { ...l, descuentoCentesimos } : l));
 }
@@ -72,6 +78,7 @@ export function calcularCarrito(
     filas,
     total: filas.reduce((s, f) => s + f.subtotal, 0),
     hayDebajoDelCosto: filas.some((f) => f.debajoDelCosto),
+    hayDescuentoInvalido: lineas.some((l) => l.descuentoInvalido),
   };
 }
 

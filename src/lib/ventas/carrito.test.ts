@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accionDeCodigo, agregarAlCarrito, buscarPorCodigo, calcularCarrito, cambiarCantidad, cambiarDescuento, emailValido, restante } from "./carrito";
+import { accionDeCodigo, agregarAlCarrito, buscarPorCodigo, calcularCarrito, cambiarCantidad, cambiarDescuento, emailValido, marcarDescuentoInvalido, restante } from "./carrito";
 
 const productos = [
   { id: "070330423473", nombre: "Lápiz", precioventa: 800, preciocompra: 400, stock: 2 },
@@ -87,5 +87,15 @@ describe("accionDeCodigo", () => {
   it("con Enter y sin coincidencia avisa con el código", () => {
     expect(accionDeCodigo(productos, " 99 ", true)).toEqual({ tipo: "avisar", codigo: "99" });
     expect(accionDeCodigo(productos, "  ", true)).toEqual({ tipo: "nada" });
+  });
+});
+
+describe("descuento inválido", () => {
+  it("una línea con descuento inválido bloquea la venta hasta corregirlo", () => {
+    const lineas = [{ productoId: "1001", cantidad: 1, descuentoCentesimos: 1500 }];
+    const invalida = marcarDescuentoInvalido(lineas, "1001", true);
+    expect(calcularCarrito(invalida, productos).hayDescuentoInvalido).toBe(true);
+    const corregida = marcarDescuentoInvalido(cambiarDescuento(invalida, "1001", 1000), "1001", false);
+    expect(calcularCarrito(corregida, productos).hayDescuentoInvalido).toBe(false);
   });
 });

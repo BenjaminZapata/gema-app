@@ -6,6 +6,7 @@ import {
   calcularCarrito,
   cambiarCantidad as cambiarCantidadPura,
   cambiarDescuento as cambiarDescuentoPuro,
+  marcarDescuentoInvalido,
   emailValido,
   FACTURA_VACIA,
   type DatosFacturaForm,
@@ -43,7 +44,9 @@ export function useCarritoVenta(productos: ProductTypes[]) {
   }, []);
 
   const cambiarCantidad = (productoId: string, cantidad: number) => setLineas((prev) => cambiarCantidadPura(prev, productoId, cantidad));
-  const cambiarDescuento = (productoId: string, d: number) => setLineas((prev) => cambiarDescuentoPuro(prev, productoId, d));
+  const cambiarDescuento = (productoId: string, d: number) =>
+    setLineas((prev) => marcarDescuentoInvalido(cambiarDescuentoPuro(prev, productoId, d), productoId, false));
+  const marcarDescuentoMal = (productoId: string) => setLineas((prev) => marcarDescuentoInvalido(prev, productoId, true));
 
   // Venta de total 0 (costo 0 con 100 %): no lleva pagos.
   const pagosAEnviar = calculo.total === 0 ? [] : pagos;
@@ -51,10 +54,11 @@ export function useCarritoVenta(productos: ProductTypes[]) {
     ? "Elegí el medio de pago"
     : validarPagos(calculo.total, pagosAEnviar.map((p) => ({ medioId: p.medioId as number, monto: p.monto })));
   const errorFactura = factura.solicita && !emailValido(factura.email) ? "Falta un email válido para la factura" : null;
-  const puedeConfirmar = lineas.length > 0 && !calculo.hayDebajoDelCosto && !errorPagos && !errorFactura;
+  const puedeConfirmar =
+    lineas.length > 0 && !calculo.hayDebajoDelCosto && !calculo.hayDescuentoInvalido && !errorPagos && !errorFactura;
 
   const datos = (): CrearVentaDatos => ({
-    lineas,
+    lineas: lineas.map(({ productoId, cantidad, descuentoCentesimos }) => ({ productoId, cantidad, descuentoCentesimos })),
     pagos: pagosAEnviar.map((p) => ({ medioId: p.medioId as number, monto: p.monto })),
     ...(factura.solicita
       ? { factura: { email: factura.email.trim(), ...(factura.cuitRazon.trim() ? { cuitRazon: factura.cuitRazon.trim() } : {}) } }
@@ -68,7 +72,7 @@ export function useCarritoVenta(productos: ProductTypes[]) {
     setFactura(FACTURA_VACIA);
   };
 
-  return { calculo, pagos, setPagos, factura, setFactura, agregar, cambiarCantidad, cambiarDescuento, errorPagos, errorFactura, puedeConfirmar, datos, reset };
+  return { calculo, pagos, setPagos, factura, setFactura, agregar, cambiarCantidad, cambiarDescuento, marcarDescuentoMal, errorPagos, errorFactura, puedeConfirmar, datos, reset };
 }
 
 export type CarritoVenta = ReturnType<typeof useCarritoVenta>;
