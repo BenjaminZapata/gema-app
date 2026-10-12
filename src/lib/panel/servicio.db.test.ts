@@ -72,8 +72,11 @@ beforeAll(async () => {
   await prisma.movimientoscliente.create({
     data: { clienteId: ctx.clienteId, tipo: "PAGO", monto: -1200, saldoNuevo: 0, medioId: ctx.efectivo, usuarioId: ctx.usuarioId, fecha: new Date("2001-10-05T15:00:00Z") },
   });
-  await prisma.gastos.create({ data: { nombre: `${P} Luz`, tipo: "Servicios", fecha: new Date("2001-09-15T15:00:00Z"), total: 500, usuarioId: ctx.usuarioId, medioId: ctx.mp, afectaCaja: false } });
-  await prisma.gastos.create({ data: { nombre: `${P} Envío`, tipo: "Envíos", fecha: new Date("2001-09-16T15:00:00Z"), total: 200, usuarioId: ctx.usuarioId, medioId: ctx.efectivo, afectaCaja: true } });
+  await prisma.gastos.create({ data: { nombre: `${P} Luz`, tipo: "Servicios", fecha: new Date("2001-09-15"), total: 500, usuarioId: ctx.usuarioId, medioId: ctx.mp, afectaCaja: false } });
+  await prisma.gastos.create({ data: { nombre: `${P} Envío`, tipo: "Envíos", fecha: new Date("2001-09-16"), total: 200, usuarioId: ctx.usuarioId, medioId: ctx.efectivo, afectaCaja: true } });
+
+  // Los gastos guardan el día como medianoche UTC (así los crea la API): el del 1/10 es de octubre.
+  await prisma.gastos.create({ data: { nombre: `${P} Alquiler`, tipo: "Alquiler", fecha: new Date("2001-10-01"), total: 1000, usuarioId: ctx.usuarioId, medioId: ctx.mp, afectaCaja: false } });
 
   await baja("2001-08-31T15:00:00Z", "A", -1, "CORRECCION"); // agosto: no se lista en septiembre
   await baja("2001-09-14T15:00:00Z", "A", -5, "CORRECCION"); // 12:00: recurrente
@@ -124,9 +127,9 @@ describe("armarPanel", () => {
     const p = await armarPanel(rango("2001-10-01", "2001-10-31"), CFG);
     expect(p.kpis).toEqual({
       ventasTotales: 1200,
-      gastosTotales: 0,
+      gastosTotales: 1000,
       costoVendido: 0,
-      gananciaNeta: 1200,
+      gananciaNeta: 200,
       cantidadVentas: 0,
       ticketPromedio: 0,
       medioLider: { medioId: ctx.efectivo, nombre: `${P} Efectivo`, transacciones: 1, porcentaje: 100, monto: 1200 },

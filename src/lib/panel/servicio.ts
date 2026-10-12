@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { leerConfiguracion } from "@/lib/caja/servicio";
 import type { Configuracion } from "@/types/caja";
 import type { Panel } from "@/types/panel";
-import { calcularKpis, combinarPorMedio, etiquetarAlertas, mesesDelRango, rankingProductos, type Rango, type TotalPorMedio } from "./calculos";
+import { calcularKpis, combinarPorMedio, etiquetarAlertas, mesesDelRango, rankingProductos, sumarDias, type Rango, type TotalPorMedio } from "./calculos";
 
 const AJUSTES_MANUALES = ["RECUENTO", "ROTURA_PERDIDA", "CORRECCION"] as const;
 
@@ -19,6 +19,8 @@ export async function armarPanel(r: Rango, cfg?: Configuracion): Promise<Panel> 
   const fecha = { gte: r.inicio, lt: r.fin };
   const ventaActiva = { estado: "ACTIVA" as const, fecha };
   const meses = mesesDelRango(r);
+  // La fecha de un gasto es un día guardado como medianoche UTC (no un instante): se filtra por días, no por hora Argentina.
+  const diasDeGastos = { gte: new Date(`${r.desde}T00:00:00.000Z`), lt: new Date(`${sumarDias(r.hasta, 1)}T00:00:00.000Z`) };
 
   const [ventas, pagos, cobros, gastos, productos, bajas, config] = await Promise.all([
     prisma.ventas.aggregate({ _sum: { total: true }, _count: { _all: true }, where: ventaActiva }),
@@ -29,7 +31,7 @@ export async function armarPanel(r: Rango, cfg?: Configuracion): Promise<Panel> 
       where: { venta: ventaActiva, medio: { esCuentaCorriente: false } },
     }),
     prisma.movimientoscliente.groupBy({ by: ["medioId"], _sum: { monto: true }, _count: { _all: true }, where: { tipo: "PAGO", fecha, medioId: { not: null } } }),
-    prisma.gastos.aggregate({ _sum: { total: true }, where: { fecha } }),
+    prisma.gastos.aggregate({ _sum: { total: true }, where: { fecha: diasDeGastos } }),
     prisma.$queryRaw<FilaCruda[]>`
       SELECT d.productocodigo AS id, p.nombre AS nombre,
              SUM(d.cantidad) AS unidades, SUM(d.subtotal) AS ingreso, SUM(d.costounitario * d.cantidad) AS costo
