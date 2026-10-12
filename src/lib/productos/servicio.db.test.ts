@@ -2,7 +2,7 @@
 // Crea y borra sus propios productos y usuario (código con prefijo PRUEBA-F3).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { cambiarActivo, crearProducto, modificarProducto } from "./servicio";
+import { ajustarStock, cambiarActivo, crearProducto, ingresarStock, listarMovimientos, modificarProducto } from "./servicio";
 import { crearProductoSchema } from "@/types/productosSchemas";
 
 const PREFIJO = "PRUEBA-F3";
@@ -110,5 +110,58 @@ describe("cambiarActivo", () => {
     expect((await cambiarActivo(`${PREFIJO}-2`, true, ctx.usuarioId)).activo).toBe(true);
     const acciones = (await prisma.actividad.findMany({ where: { productoId: `${PREFIJO}-2` }, orderBy: { id: "asc" } })).map((a) => a.accion);
     expect(acciones).toEqual(["ALTA", "BAJA", "REACTIVACION"]);
+  });
+});
+
+describe("ajustarStock", () => {
+  it("recuento: contado 3 sobre 5 deja 3 y registra −2 con la observación", async () => {
+    await crearProducto(datosAlta(`${PREFIJO}-3`, 5), ctx.usuarioId);
+    const p = await ajustarStock(`${PREFIJO}-3`, { tipo: "RECUENTO", valor: 3, observacion: "Conteo de fin de mes" }, ctx.usuarioId);
+    expect(p.stock).toBe(3);
+    const ultimo = (await listarMovimientos(`${PREFIJO}-3`))[0];
+    expect(ultimo).toMatchObject({ tipo: "RECUENTO", cantidad: -2, stockAnterior: 5, stockNuevo: 3, observacion: "Conteo de fin de mes" });
+    expect(ultimo.usuario.id).toBe(ctx.usuarioId);
+  });
+
+  it("rotura mayor al stock da 400 y no cambia nada", async () => {
+    await expect(ajustarStock(`${PREFIJO}-3`, { tipo: "ROTURA_PERDIDA", valor: 10 }, ctx.usuarioId)).rejects.toMatchObject({ status: 400 });
+    expect((await prisma.productos.findUniqueOrThrow({ where: { id: `${PREFIJO}-3` } })).stock).toBe(3);
+  });
+
+  it("dos ajustes simultáneos quedan encadenados", async () => {
+    await Promise.all([
+      ajustarStock(`${PREFIJO}-3`, { tipo: "ROTURA_PERDIDA", valor: 1 }, ctx.usuarioId),
+      ajustarStock(`${PREFIJO}-3`, { tipo: "ROTURA_PERDIDA", valor: 1 }, ctx.usuarioId),
+    ]);
+    const [segundo, primero] = await listarMovimientos(`${PREFIJO}-3`);
+    expect(primero.stockNuevo).toBe(segundo.stockAnterior);
+    expect(segundo.stockNuevo).toBe(1);
+  });
+});
+
+describe("ingresarStock", () => {
+  it("suma, registra INGRESO y la actividad solo del costo que cambió", async () => {
+    await crearProducto(datosAlta(`${PREFIJO}-4`, 2), ctx.usuarioId);
+    const p = await ingresarStock(`${PREFIJO}-4`, { cantidad: 4, preciocompra: 3500, precioventa: 5000 }, ctx.usuarioId);
+    expect(p).toMatchObject({ stock: 6, preciocompra: 3500, precioventa: 5000 });
+    expect((await listarMovimientos(`${PREFIJO}-4`))[0]).toMatchObject({ tipo: "INGRESO", cantidad: 4, stockAnterior: 2, stockNuevo: 6 });
+    const act = await prisma.actividad.findMany({ where: { productoId: `${PREFIJO}-4`, accion: "MODIFICACION" } });
+    expect(act.map((a) => a.campo)).toEqual(["preciocompra"]);
+  });
+
+  it("sin tocar precios no genera actividad", async () => {
+    const antes = await prisma.actividad.count({ where: { productoId: `${PREFIJO}-4` } });
+    await ingresarStock(`${PREFIJO}-4`, { cantidad: 1 }, ctx.usuarioId);
+    expect(await prisma.actividad.count({ where: { productoId: `${PREFIJO}-4` } })).toBe(antes);
+  });
+
+  it("un producto dado de baja no recibe ingresos ni ajustes", async () => {
+    await cambiarActivo(`${PREFIJO}-4`, false, ctx.usuarioId);
+    await expect(ingresarStock(`${PREFIJO}-4`, { cantidad: 1 }, ctx.usuarioId)).rejects.toMatchObject({
+      status: 409,
+      message: "El producto está dado de baja: reactivalo primero",
+    });
+    await expect(ajustarStock(`${PREFIJO}-4`, { tipo: "CORRECCION", valor: 0 }, ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
+    await cambiarActivo(`${PREFIJO}-4`, true, ctx.usuarioId);
   });
 });
