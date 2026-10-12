@@ -3,8 +3,8 @@ import type { NextApiResponse } from "next";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { responderErrorInterno } from "@/lib/errores";
-import type { AjusteStockDatos, CrearProductoDatos, IngresoStockDatos, ModificarProductoDatos } from "@/types/productosSchemas";
-import type { MovimientoLectura } from "@/types/productos";
+import type { AjusteStockDatos, CrearProductoDatos, FiltroActividad, IngresoStockDatos, ModificarProductoDatos } from "@/types/productosSchemas";
+import type { FilaActividad, MovimientoLectura, ResultadoActividad } from "@/types/productos";
 import { diferenciasDeProducto, type NombresRelacionados } from "./actividad";
 import { registrarMovimiento } from "./movimientos";
 import { calcularAjuste } from "./stock";
@@ -163,4 +163,62 @@ export async function listarMovimientos(productoId: string): Promise<MovimientoL
     ventaId: m.ventaId,
     observacion: m.observacion,
   }));
+}
+
+export const LIMITE_ACTIVIDAD = 200;
+
+// Fechas del filtro en hora de Argentina: "desde" a las 00:00 y "hasta" a las 23:59:59.999.
+function rangoDeFechas(filtro: FiltroActividad) {
+  if (!filtro.desde && !filtro.hasta) return undefined;
+  return {
+    ...(filtro.desde ? { gte: new Date(`${filtro.desde}T00:00:00.000-03:00`) } : {}),
+    ...(filtro.hasta ? { lte: new Date(`${filtro.hasta}T23:59:59.999-03:00`) } : {}),
+  };
+}
+
+export async function listarActividad(filtro: FiltroActividad): Promise<ResultadoActividad> {
+  const fecha = rangoDeFechas(filtro);
+  const producto = filtro.producto
+    ? { OR: [{ productoId: { contains: filtro.producto } }, { producto: { nombre: { contains: filtro.producto } } }] }
+    : {};
+  const comun = { ...(fecha ? { fecha } : {}), ...(filtro.usuarioId ? { usuarioId: filtro.usuarioId } : {}), ...producto };
+  const incluir = { usuario: { select: { id: true, nombre: true } }, producto: { select: { id: true, nombre: true } } } as const;
+
+  const [cambios, ajustes] = await Promise.all([
+    prisma.actividad.findMany({ where: comun, include: incluir, orderBy: { fecha: "desc" }, take: LIMITE_ACTIVIDAD + 1 }),
+    prisma.movimientosstock.findMany({
+      where: { ...comun, tipo: { in: ["INGRESO", "RECUENTO", "ROTURA_PERDIDA", "CORRECCION"] } },
+      include: incluir,
+      orderBy: { fecha: "desc" },
+      take: LIMITE_ACTIVIDAD + 1,
+    }),
+  ]);
+
+  const filas: FilaActividad[] = [
+    ...cambios.map((a) => ({
+      tipo: "producto" as const,
+      clave: `a${a.id}`,
+      fecha: a.fecha.toISOString(),
+      usuario: a.usuario,
+      producto: a.producto,
+      accion: a.accion,
+      campo: a.campo,
+      valorAnterior: a.valorAnterior,
+      valorNuevo: a.valorNuevo,
+    })),
+    ...ajustes.map((m) => ({
+      tipo: "stock" as const,
+      clave: `m${m.id}`,
+      fecha: m.fecha.toISOString(),
+      usuario: m.usuario,
+      producto: m.producto,
+      movimiento: m.tipo,
+      cantidad: m.cantidad,
+      stockAnterior: m.stockAnterior,
+      stockNuevo: m.stockNuevo,
+      observacion: m.observacion,
+    })),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.clave.localeCompare(a.clave));
+
+  return { filas: filas.slice(0, LIMITE_ACTIVIDAD), hayMas: filas.length > LIMITE_ACTIVIDAD };
 }

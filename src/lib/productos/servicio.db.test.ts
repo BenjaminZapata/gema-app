@@ -2,7 +2,7 @@
 // Crea y borra sus propios productos y usuario (código con prefijo PRUEBA-F3).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { ajustarStock, cambiarActivo, crearProducto, ingresarStock, listarMovimientos, modificarProducto } from "./servicio";
+import { ajustarStock, cambiarActivo, crearProducto, ingresarStock, LIMITE_ACTIVIDAD, listarActividad, listarMovimientos, modificarProducto } from "./servicio";
 import { crearProductoSchema } from "@/types/productosSchemas";
 import { anularVenta, crearVenta } from "@/lib/ventas/servicio";
 
@@ -202,5 +202,25 @@ describe("ventas y stock", () => {
       crearVenta({ lineas: [{ productoId: `${PREFIJO}-5`, cantidad: 1, descuentoCentesimos: 0 }], pagos: [{ medioId: await medio(), monto: 5000 }] }, ctx.usuarioId)
     ).rejects.toThrow(`Producto dado de baja [${PREFIJO}-5]`);
     await cambiarActivo(`${PREFIJO}-5`, true, ctx.usuarioId);
+  });
+});
+
+describe("listarActividad", () => {
+  it("mezcla cambios de producto y ajustes, del más nuevo al más viejo, y filtra por producto", async () => {
+    await crearProducto(datosAlta(`${PREFIJO}-6`, 3), ctx.usuarioId);
+    await ajustarStock(`${PREFIJO}-6`, { tipo: "CORRECCION", valor: 4 }, ctx.usuarioId);
+    const r = await listarActividad({ producto: `${PREFIJO}-6` });
+    expect(r.hayMas).toBe(false);
+    expect(r.filas.map((f) => (f.tipo === "producto" ? f.accion : f.movimiento))).toEqual(["CORRECCION", "ALTA"]);
+    expect(r.filas[0]).toMatchObject({ tipo: "stock", cantidad: 1, stockAnterior: 3, stockNuevo: 4, producto: { id: `${PREFIJO}-6` } });
+  });
+
+  it("no incluye ventas ni el movimiento ALTA (ya está la actividad ALTA)", async () => {
+    const r = await listarActividad({ producto: `${PREFIJO}-5` });
+    expect(r.filas.some((f) => f.tipo === "stock" && (f.movimiento === "VENTA" || f.movimiento === "ANULACION" || f.movimiento === "ALTA"))).toBe(false);
+  });
+
+  it("el tope es 200", () => {
+    expect(LIMITE_ACTIVIDAD).toBe(200);
   });
 });
