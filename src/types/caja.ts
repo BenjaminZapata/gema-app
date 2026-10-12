@@ -40,3 +40,9 @@ export interface ResultadoCierre {
   retiro: number;
   desglosePorDia: { dia: string; total: number }[];
 }
+
+export interface Configuracion {
+  horaCierre: string;
+  horaApertura: string;
+  umbralBajasMes: number;
+}

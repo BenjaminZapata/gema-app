@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { esConflictoDeTransaccion, responderErrorInterno } from "@/lib/errores";
 import { diaArgentina } from "@/lib/ventas/facturacion";
-import type { CajaResumen, DetalleCaja, EstadoCaja, ResultadoCierre } from "@/types/caja";
+import type { CajaResumen, DetalleCaja, EstadoCaja, ResultadoCierre, Configuracion } from "@/types/caja";
 import { desglosePorDia, esperadoDeCaja, validarCierre, validarHora } from "./calculos";
 
 export class ErrorDeCaja extends Error {
@@ -27,6 +27,8 @@ const GASTOS_PENDIENTES = { cajaId: null, afectaCaja: true, medio: { esEfectivo:
 // Cobros de cuenta corriente en efectivo sin caja: los absorbe la próxima apertura.
 const COBROS_PENDIENTES = { tipo: "PAGO" as const, cajaId: null, medio: { esEfectivo: true } };
 const HORA_CIERRE_POR_DEFECTO = "20:30";
+const HORA_APERTURA_POR_DEFECTO = "07:00";
+const UMBRAL_BAJAS_POR_DEFECTO = 3;
 
 async function sumasDeCaja(tx: Tx, cajaId: number) {
   const [pagos, movimientos, gastos, cobros] = await Promise.all([
@@ -63,9 +65,30 @@ export async function leerHoraCierre(tx: Tx | typeof prisma = prisma): Promise<s
   return fila?.valor ?? HORA_CIERRE_POR_DEFECTO;
 }
 
-export async function guardarHoraCierre(valor: string) {
-  if (!validarHora(valor)) throw new ErrorDeCaja(400, "Hora inválida (HH:MM)");
-  await prisma.configuracion.upsert({ where: { clave: "horaCierre" }, update: { valor }, create: { clave: "horaCierre", valor } });
+export async function leerConfiguracion(tx: Tx | typeof prisma = prisma): Promise<Configuracion> {
+  const filas = await tx.configuracion.findMany({ where: { clave: { in: ["horaCierre", "horaApertura", "umbralBajasMes"] } } });
+  const valor = (clave: string) => filas.find((f) => f.clave === clave)?.valor;
+  const umbral = Number(valor("umbralBajasMes"));
+  return {
+    horaCierre: valor("horaCierre") ?? HORA_CIERRE_POR_DEFECTO,
+    horaApertura: valor("horaApertura") ?? HORA_APERTURA_POR_DEFECTO,
+    umbralBajasMes: Number.isInteger(umbral) && umbral > 0 ? umbral : UMBRAL_BAJAS_POR_DEFECTO,
+  };
+}
+
+// Guarda solo los campos recibidos; valida el resultado completo (la apertura se compara con el cierre vigente).
+export async function guardarConfiguracion(cambios: Partial<Configuracion>): Promise<Configuracion> {
+  const definidos = Object.entries(cambios).filter(([, v]) => v !== undefined);
+  const nueva: Configuracion = { ...(await leerConfiguracion()), ...Object.fromEntries(definidos) };
+  if (!validarHora(nueva.horaCierre) || !validarHora(nueva.horaApertura)) throw new ErrorDeCaja(400, "Hora inválida (HH:MM)");
+  if (nueva.horaApertura >= nueva.horaCierre) throw new ErrorDeCaja(400, "La apertura tiene que ser anterior al cierre");
+  if (!Number.isInteger(nueva.umbralBajasMes) || nueva.umbralBajasMes < 1 || nueva.umbralBajasMes > 999) {
+    throw new ErrorDeCaja(400, "El umbral tiene que ser un entero entre 1 y 999");
+  }
+  await prisma.$transaction(
+    definidos.map(([clave, v]) => prisma.configuracion.upsert({ where: { clave }, update: { valor: String(v) }, create: { clave, valor: String(v) } }))
+  );
+  return nueva;
 }
 
 // Gastos de hoy (hora Argentina) que afectan caja, por medio. La fecha de un gasto es un día (medianoche UTC).

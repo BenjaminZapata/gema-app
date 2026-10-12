@@ -17,3 +17,13 @@ export const cerrarCajaSchema = z.object({
 });
 
 export const horaCierreSchema = z.object({ horaCierre: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida (HH:MM)") });
+
+const MENSAJE_UMBRAL = "El umbral tiene que ser un entero entre 1 y 999";
+const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida (HH:MM)");
+
+// PUT parcial de /api/configuracion: cada campo es opcional.
+export const configuracionSchema = z.object({
+  horaCierre: hora.optional(),
+  horaApertura: hora.optional(),
+  umbralBajasMes: z.number({ invalid_type_error: MENSAJE_UMBRAL }).int(MENSAJE_UMBRAL).min(1, MENSAJE_UMBRAL).max(999, MENSAJE_UMBRAL).optional(),
+});
