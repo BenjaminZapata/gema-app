@@ -16,13 +16,23 @@ export type FilaCarrito = LineaCarrito & LineaCalculada & { nombre: string; prec
 
 // El lector manda el código entero y Enter; al tipear a mano se espera este tiempo sin teclas.
 export const ESPERA_ESCANER_MS = 150;
-// Por debajo de este largo no se avisa "no encontrado" mientras se tipea (sí al apretar Enter).
-export const LARGO_MINIMO_AVISO = 6;
-
 export function buscarPorCodigo<T extends { id: string }>(productos: T[], texto: string): T | undefined {
   const codigo = texto.trim();
   if (!codigo) return undefined;
   return productos.find((p) => p.id === codigo);
+}
+
+// Qué hacer con lo escrito en el campo de código. Al pausar (sin Enter) solo se agrega si coincide:
+// avisar y seleccionar el texto en ese momento borraría lo que se está tipeando a mano.
+export function accionDeCodigo<T extends { id: string }>(
+  productos: T[],
+  texto: string,
+  conEnter: boolean
+): { tipo: "agregar"; producto: T } | { tipo: "avisar"; codigo: string } | { tipo: "nada" } {
+  const producto = buscarPorCodigo(productos, texto);
+  if (producto) return { tipo: "agregar", producto };
+  const codigo = texto.trim();
+  return conEnter && codigo ? { tipo: "avisar", codigo } : { tipo: "nada" };
 }
 
 export function agregarAlCarrito(

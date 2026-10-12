@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agregarAlCarrito, buscarPorCodigo, calcularCarrito, cambiarCantidad, cambiarDescuento, emailValido, restante } from "./carrito";
+import { accionDeCodigo, agregarAlCarrito, buscarPorCodigo, calcularCarrito, cambiarCantidad, cambiarDescuento, emailValido, restante } from "./carrito";
 
 const productos = [
   { id: "070330423473", nombre: "Lápiz", precioventa: 800, preciocompra: 400, stock: 2 },
@@ -73,5 +73,19 @@ describe("restante y email", () => {
     expect(emailValido("a@b.com")).toBe(true);
     expect(emailValido("a@b")).toBe(false);
     expect(emailValido("")).toBe(false);
+  });
+});
+
+describe("accionDeCodigo", () => {
+  it("agrega si coincide, con o sin Enter", () => {
+    expect(accionDeCodigo(productos, "1001", false)).toEqual({ tipo: "agregar", producto: productos[1] });
+    expect(accionDeCodigo(productos, "1001", true)).toEqual({ tipo: "agregar", producto: productos[1] });
+  });
+  it("al pausar sin coincidencia no avisa: el texto queda para seguir tipeando", () => {
+    expect(accionDeCodigo(productos, "0703304", false)).toEqual({ tipo: "nada" });
+  });
+  it("con Enter y sin coincidencia avisa con el código", () => {
+    expect(accionDeCodigo(productos, " 99 ", true)).toEqual({ tipo: "avisar", codigo: "99" });
+    expect(accionDeCodigo(productos, "  ", true)).toEqual({ tipo: "nada" });
   });
 });

@@ -1,7 +1,7 @@
 import { TextField } from "@mui/material";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { buscarPorCodigo, ESPERA_ESCANER_MS, LARGO_MINIMO_AVISO } from "@/lib/ventas/carrito";
+import { accionDeCodigo, ESPERA_ESCANER_MS } from "@/lib/ventas/carrito";
 import type { ProductTypes } from "@/types/CommonTypes";
 
 interface CampoCodigoProps {
@@ -20,18 +20,14 @@ export const CampoCodigo = ({ productos, onEncontrado }: CampoCodigoProps) => {
   };
 
   const intentar = useCallback(
-    (texto: string, forzado: boolean) => {
-      const codigo = texto.trim();
-      if (!codigo) return;
-      const producto = buscarPorCodigo(productos, codigo);
-      if (producto) {
-        onEncontrado(producto);
+    (texto: string, conEnter: boolean) => {
+      const accion = accionDeCodigo(productos, texto, conEnter);
+      if (accion.tipo === "agregar") {
+        onEncontrado(accion.producto);
         setValor("");
         ref.current?.focus();
-        return;
-      }
-      if (forzado || codigo.length >= LARGO_MINIMO_AVISO) {
-        toast.error(`Producto no encontrado [${codigo}]`);
+      } else if (accion.tipo === "avisar") {
+        toast.error(`Producto no encontrado [${accion.codigo}]`);
         ref.current?.select();
       }
     },
