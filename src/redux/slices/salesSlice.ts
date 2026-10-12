@@ -48,8 +48,9 @@ export const deletePaymentMethod = createAsyncThunk(
       const res = await axios.delete(`${localURL}/api/paymentmethods/${id}`);
       toast.success("Se ha eliminado el metodo de pago");
       return res.data;
-    } catch {
-      toast.error("ERROR: No se pudo eliminar el metodo de pago");
+    } catch (e) {
+      // Por ejemplo, "Ese medio de pago tiene ventas registradas".
+      toast.error(mensajeDeError(e, "ERROR: No se pudo eliminar el metodo de pago"));
     }
   }
 );
