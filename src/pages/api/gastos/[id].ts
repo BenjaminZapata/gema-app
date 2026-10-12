@@ -5,6 +5,7 @@ import { filtroGastos, puedeModificarGasto, puedeUsarTipo } from "@/lib/auth/gas
 import { gastoUpdateSchema } from "@/types/gastosSchemas";
 import { INCLUIR_USUARIO } from "./index";
 import { responderErrorInterno } from "@/lib/errores";
+import { cajaAbiertaId, cajaEstaCerrada, mediosEfectivo } from "@/lib/caja/enganches";
 
 async function handler(req: ReqConUsuario, res: NextApiResponse) {
   const idParam = req.query.id;
@@ -24,16 +25,25 @@ async function handler(req: ReqConUsuario, res: NextApiResponse) {
     if (!puedeModificarGasto(req.usuario, existente)) {
       return res.status(403).json({ error: "No tenés permiso para modificar este gasto" });
     }
+    if (await cajaEstaCerrada(prisma, existente.cajaId)) {
+      return res.status(409).json({ error: "Ese gasto ya está en una caja cerrada" });
+    }
 
     if (req.method === "PUT") {
       const parsed = gastoUpdateSchema.safeParse(req.body ?? {});
       if (!parsed.success) {
-        return res.status(400).json({ error: "Datos inválidos", details: parsed.error.format() });
+        return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Datos inválidos" });
       }
       if (parsed.data.tipo && !puedeUsarTipo(req.usuario, parsed.data.tipo)) {
         return res.status(403).json({ error: "No tenés permiso para registrar gastos de tipo Sueldos" });
       }
-      const updated = await prisma.gastos.update({ where: { id }, data: parsed.data, include: INCLUIR_USUARIO });
+      const medioId = parsed.data.medioId ?? existente.medioId;
+      const afectaCaja = parsed.data.afectaCaja ?? existente.afectaCaja;
+      const updated = await prisma.$transaction(async (tx) => {
+        const esEfectivo = medioId !== null && (await mediosEfectivo(tx, [medioId])).size > 0;
+        const cajaId = afectaCaja && esEfectivo ? (existente.cajaId ?? (await cajaAbiertaId(tx))) : null;
+        return tx.gastos.update({ where: { id }, data: { ...parsed.data, cajaId }, include: INCLUIR_USUARIO });
+      });
       return res.status(200).json(updated);
     }
 

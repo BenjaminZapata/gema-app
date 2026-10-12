@@ -6,6 +6,7 @@ import type { CrearVentaDatos, ModificarVentaDatos } from "@/types/ventasSchemas
 import type { VentaLectura } from "@/types/ventas";
 import { calcularVenta, MENSAJE_DEBAJO_COSTO, validarDescuento, validarPagos } from "./calculos";
 import { registrarMovimiento } from "@/lib/productos/movimientos";
+import { cajaAbiertaId, cajaEstaCerrada, mediosEfectivo } from "@/lib/caja/enganches";
 import { aVentaLectura, SELECT_VENTA } from "./consultas";
 import { agruparPorDiaYMedio, type GrupoFacturacion } from "./facturacion";
 
@@ -76,6 +77,9 @@ export async function crearVenta(datos: CrearVentaDatos, usuarioId: number): Pro
       stockFinal.set(l.productoId, stock);
     }
 
+    // Pagos en efectivo: a la caja abierta; si no hay, quedan pendientes de conciliación (cajaId NULL).
+    const efectivo = await mediosEfectivo(tx, datos.pagos.map((p) => p.medioId));
+    const cajaId = efectivo.size > 0 ? await cajaAbiertaId(tx) : null;
     const venta = await tx.ventas.create({
       data: {
         fecha: new Date(),
@@ -97,7 +101,7 @@ export async function crearVenta(datos: CrearVentaDatos, usuarioId: number): Pro
             };
           }),
         },
-        pagos: { create: datos.pagos.map((p) => ({ medioId: p.medioId, monto: p.monto })) },
+        pagos: { create: datos.pagos.map((p) => ({ medioId: p.medioId, monto: p.monto, cajaId: efectivo.has(p.medioId) ? cajaId : null })) },
       },
       select: { id: true },
     });
@@ -153,6 +157,19 @@ export async function anularVenta(id: number, motivo: string, usuarioId: number)
         ventaId: id,
       });
     }
+    // El efectivo de una caja ya cerrada se devuelve desde la caja abierta (o queda pendiente si no hay).
+    const pagosCerrados = [];
+    for (const p of await tx.pagosventa.findMany({ where: { ventaId: id, cajaId: { not: null } } })) {
+      if (await cajaEstaCerrada(tx, p.cajaId)) pagosCerrados.push(p);
+    }
+    if (pagosCerrados.length > 0) {
+      const abierta = await cajaAbiertaId(tx);
+      for (const p of pagosCerrados) {
+        await tx.movimientoscaja.create({
+          data: { cajaId: abierta, tipo: "DEVOLUCION", monto: p.monto, motivo: `Anulación de venta N° ${id}`, usuarioId, fecha: new Date(), ventaId: id },
+        });
+      }
+    }
     const requiereNotaCredito = (await tx.pagosventa.count({ where: { ventaId: id, facturado: true } })) > 0;
     if (requiereNotaCredito) await tx.ventas.update({ where: { id }, data: { requiereNotaCredito: true } });
     return { requiereNotaCredito };
@@ -167,13 +184,22 @@ export async function modificarVenta(id: number, datos: ModificarVentaDatos, usu
     if (venta.pagos.some((p) => p.facturado)) throw new ErrorDeVenta(409, MENSAJE_PAGOS_FACTURADOS);
 
     if (datos.pagos) {
+      for (const p of venta.pagos) {
+        if (await cajaEstaCerrada(tx, p.cajaId)) {
+          throw new ErrorDeVenta(409, "El efectivo de esta venta ya está en una caja cerrada: no se pueden cambiar los pagos.");
+        }
+      }
+      const efectivoNuevo = await mediosEfectivo(tx, datos.pagos.map((p) => p.medioId));
+      const cajaNueva = efectivoNuevo.size > 0 ? await cajaAbiertaId(tx) : null;
       const error = validarPagos(venta.total, datos.pagos);
       if (error) throw new ErrorDeVenta(400, error);
       await validarMedios(tx, datos.pagos.map((p) => p.medioId));
       // Solo se borran renglones sin facturar; si alguien facturó en el medio, la cuenta no coincide y se aborta.
       const borrados = await tx.pagosventa.deleteMany({ where: { ventaId: id, facturado: false } });
       if (borrados.count !== venta.pagos.length) throw new ErrorDeVenta(409, MENSAJE_PAGOS_FACTURADOS);
-      await tx.pagosventa.createMany({ data: datos.pagos.map((p) => ({ ventaId: id, medioId: p.medioId, monto: p.monto })) });
+      await tx.pagosventa.createMany({
+        data: datos.pagos.map((p) => ({ ventaId: id, medioId: p.medioId, monto: p.monto, cajaId: efectivoNuevo.has(p.medioId) ? cajaNueva : null })),
+      });
     }
 
     await tx.ventas.update({

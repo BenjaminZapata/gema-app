@@ -1,7 +1,7 @@
 // Integración contra gema_dev (npm run test:db). Cierra la caja abierta que hubiera antes de empezar y la deja cerrada al final.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { crearVenta } from "@/lib/ventas/servicio";
+import { anularVenta, crearVenta, modificarVenta } from "@/lib/ventas/servicio";
 import { abrirCaja, cerrarCaja, detalleCaja, estadoActual, registrarMovimientoCaja } from "./servicio";
 
 const PREFIJO = "PRUEBA-F4";
@@ -116,5 +116,37 @@ describe("caja", () => {
     expect((await estadoActual()).pendientes.monto).toBe(3000);
     await abrirCaja(0, ctx.usuarioId);
     expect((await estadoActual()).esperado).toBe(3000);
+  });
+});
+
+describe("enganches", () => {
+  it("anular una venta de una caja cerrada genera una devolución en la caja abierta; de la abierta solo baja el esperado", async () => {
+    await abrirCaja(0, ctx.usuarioId);
+    const vieja = await vender(2000);
+    await cerrarCaja({ contado: 2000, quedaParaManana: 0 }, ctx.usuarioId);
+    const { caja } = await abrirCaja(0, ctx.usuarioId);
+    const nueva = await vender(1000);
+    expect((await estadoActual()).esperado).toBe(1000);
+    await anularVenta(nueva, "x", ctx.usuarioId);
+    expect((await estadoActual()).esperado).toBe(0);
+    await anularVenta(vieja, "x", ctx.usuarioId);
+    expect((await estadoActual()).esperado).toBe(-2000);
+    const detalle = await detalleCaja(caja.id);
+    expect(detalle.movimientos.map((m) => [m.tipo, m.monto, m.ventaId])).toContainEqual(["DEVOLUCION", 2000, vieja]);
+  });
+
+  it("no se pueden cambiar los pagos de una venta cuyo efectivo está en una caja cerrada", async () => {
+    await abrirCaja(0, ctx.usuarioId);
+    const id = await vender(1000);
+    await cerrarCaja({ contado: 1000, quedaParaManana: 0 }, ctx.usuarioId);
+    await expect(modificarVenta(id, { pagos: [{ medioId: ctx.tarjeta, monto: 1000 }] }, ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("gasto en efectivo que descuenta resta del esperado; si no descuenta, no", async () => {
+    await abrirCaja(5000, ctx.usuarioId);
+    const fecha = new Date();
+    await prisma.gastos.create({ data: { nombre: `${PREFIJO} gasto 1`, tipo: "Otros", fecha, total: 700, medioId: ctx.efectivo, afectaCaja: true, cajaId: (await estadoActual()).caja!.id } });
+    await prisma.gastos.create({ data: { nombre: `${PREFIJO} gasto 2`, tipo: "Otros", fecha, total: 300, medioId: ctx.efectivo, afectaCaja: false } });
+    expect((await estadoActual()).esperado).toBe(4300);
   });
 });

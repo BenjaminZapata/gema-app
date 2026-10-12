@@ -6,6 +6,7 @@ import { responderErrorInterno } from "@/lib/errores";
 interface PaymentMethodRequestBody {
   nombre: string;
   observaciones?: string | null;
+  esEfectivo?: boolean;
 }
 
 async function handler(
@@ -41,6 +42,7 @@ async function handler(
           data: {
             nombre: data.nombre,
             observaciones: data.observaciones ?? null,
+            esEfectivo: data.esEfectivo === true,
           },
         });
         res.status(201).json(newPaymentMethod);
