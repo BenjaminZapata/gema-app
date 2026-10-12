@@ -8,6 +8,7 @@ import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
 import GroupIcon from "@mui/icons-material/Group";
 import HomeIcon from "@mui/icons-material/Home";
+import HistoryIcon from "@mui/icons-material/History";
 import KeyIcon from "@mui/icons-material/Key";
 import MoveToInboxIcon from "@mui/icons-material/MoveToInbox";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
@@ -24,6 +25,7 @@ const menuOptions: Array<{ name: string; link: string; icon: React.ReactNode; pe
   { name: "Ventas", link: "/ventas", icon: <ShoppingCartIcon sx={{ width: "32px" }} /> },
   { name: "Facturación", link: "/facturacion", icon: <ReceiptLongIcon sx={{ width: "32px" }} />, permiso: "ventas.facturar" },
   { name: "Gastos", link: "/gastos", icon: <AttachMoneyIcon sx={{ width: "32px" }} /> },
+  { name: "Actividad", link: "/actividad", icon: <HistoryIcon sx={{ width: "32px" }} />, permiso: "actividad.ver" },
   { name: "Usuarios", link: "/usuarios", icon: <GroupIcon sx={{ width: "32px" }} />, permiso: "usuarios.gestionarEmpleados" },
 ];
 
