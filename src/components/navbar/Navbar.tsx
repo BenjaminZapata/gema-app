@@ -11,6 +11,7 @@ import HomeIcon from "@mui/icons-material/Home";
 import HistoryIcon from "@mui/icons-material/History";
 import KeyIcon from "@mui/icons-material/Key";
 import MoveToInboxIcon from "@mui/icons-material/MoveToInbox";
+import PointOfSaleIcon from "@mui/icons-material/PointOfSale";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import SwitchAccountIcon from "@mui/icons-material/SwitchAccount";
@@ -24,6 +25,7 @@ const menuOptions: Array<{ name: string; link: string; icon: React.ReactNode; pe
   { name: "Ingreso de stock", link: "/ingreso", icon: <MoveToInboxIcon sx={{ width: "32px" }} />, permiso: "stock.ingresar" },
   { name: "Ventas", link: "/ventas", icon: <ShoppingCartIcon sx={{ width: "32px" }} /> },
   { name: "Facturación", link: "/facturacion", icon: <ReceiptLongIcon sx={{ width: "32px" }} />, permiso: "ventas.facturar" },
+  { name: "Caja", link: "/caja", icon: <PointOfSaleIcon sx={{ width: "32px" }} />, permiso: "caja.historial" },
   { name: "Gastos", link: "/gastos", icon: <AttachMoneyIcon sx={{ width: "32px" }} /> },
   { name: "Actividad", link: "/actividad", icon: <HistoryIcon sx={{ width: "32px" }} />, permiso: "actividad.ver" },
   { name: "Usuarios", link: "/usuarios", icon: <GroupIcon sx={{ width: "32px" }} />, permiso: "usuarios.gestionarEmpleados" },
