@@ -91,6 +91,7 @@ export default function FacturacionPage() {
       await cargar();
     } else {
       toast.error((await r.json()).error ?? "No se pudo actualizar");
+      await cargar();
     }
   };
 

@@ -200,12 +200,19 @@ export async function listarFacturacion(ahora = new Date()): Promise<DatosFactur
   };
 }
 
+// Todo o nada: si algún renglón ya no existe (se modificó la venta) o se anuló, no se marca ninguno
+// y se avisa, para que la pantalla no muestre como facturado algo que no lo está.
 export async function marcarFacturado(pagoIds: number[], facturado: boolean, usuarioId: number): Promise<number> {
-  const resultado = await prisma.pagosventa.updateMany({
-    where: { id: { in: pagoIds }, ...(facturado ? { venta: { estado: "ACTIVA" } } : {}) },
-    data: facturado
-      ? { facturado: true, facturadoEn: new Date(), facturadoPorId: usuarioId }
-      : { facturado: false, facturadoEn: null, facturadoPorId: null },
+  return prisma.$transaction(async (tx) => {
+    const resultado = await tx.pagosventa.updateMany({
+      where: { id: { in: pagoIds }, ...(facturado ? { venta: { estado: "ACTIVA" } } : {}) },
+      data: facturado
+        ? { facturado: true, facturadoEn: new Date(), facturadoPorId: usuarioId }
+        : { facturado: false, facturadoEn: null, facturadoPorId: null },
+    });
+    if (resultado.count !== new Set(pagoIds).size) {
+      throw new ErrorDeVenta(409, "Algunas ventas cambiaron mientras tanto. Recargá la página y volvé a intentar.");
+    }
+    return resultado.count;
   });
-  return resultado.count;
 }

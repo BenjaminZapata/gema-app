@@ -216,7 +216,14 @@ describe("facturación", () => {
     const id = await ventaDeA();
     await anularVenta(id, "x", ctx.usuarioId);
     const pago = await prisma.pagosventa.findFirstOrThrow({ where: { ventaId: id } });
-    expect(await marcarFacturado([pago.id], true, ctx.usuarioId)).toBe(0);
+    await expect(marcarFacturado([pago.id], true, ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("si algún renglón ya no existe (pestaña desactualizada) no marca ninguno y avisa", async () => {
+    const id = await ventaDeA();
+    const pago = await prisma.pagosventa.findFirstOrThrow({ where: { ventaId: id } });
+    await expect(marcarFacturado([pago.id, 999999999], true, ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
+    expect((await prisma.pagosventa.findUniqueOrThrow({ where: { id: pago.id } })).facturado).toBe(false);
   });
 });
 
