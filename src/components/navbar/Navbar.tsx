@@ -13,6 +13,7 @@ import KeyIcon from "@mui/icons-material/Key";
 import MoveToInboxIcon from "@mui/icons-material/MoveToInbox";
 import PointOfSaleIcon from "@mui/icons-material/PointOfSale";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
+import SettingsIcon from "@mui/icons-material/Settings";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import SwitchAccountIcon from "@mui/icons-material/SwitchAccount";
 import { ETIQUETA_ROL, puede, type Accion } from "@/lib/auth/permisos";
@@ -29,6 +30,7 @@ const menuOptions: Array<{ name: string; link: string; icon: React.ReactNode; pe
   { name: "Gastos", link: "/gastos", icon: <AttachMoneyIcon sx={{ width: "32px" }} /> },
   { name: "Actividad", link: "/actividad", icon: <HistoryIcon sx={{ width: "32px" }} />, permiso: "actividad.ver" },
   { name: "Usuarios", link: "/usuarios", icon: <GroupIcon sx={{ width: "32px" }} />, permiso: "usuarios.gestionarEmpleados" },
+  { name: "Configuración", link: "/configuracion", icon: <SettingsIcon sx={{ width: "32px" }} />, permiso: "configuracion.editar" },
 ];
 
 export const Navbar = () => {
