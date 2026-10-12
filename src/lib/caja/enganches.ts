@@ -3,9 +3,12 @@ import type { Prisma } from "@prisma/client";
 
 type Tx = Prisma.TransactionClient;
 
+// Lectura con bloqueo compartido: si justo se está cerrando la caja, espera al cierre y ve que ya no hay caja
+// abierta (el pago queda pendiente); si se está abriendo, la apertura espera a que esta operación termine y
+// después la toma como pendiente. Sin el bloqueo, un pago podía quedar en una caja ya cerrada sin contarse.
 export async function cajaAbiertaId(tx: Tx): Promise<number | null> {
-  const caja = await tx.cajas.findUnique({ where: { abiertaUnica: 1 }, select: { id: true } });
-  return caja?.id ?? null;
+  const filas = await tx.$queryRaw<{ id: number }[]>`SELECT id FROM cajas WHERE abiertaUnica = 1 FOR SHARE`;
+  return filas.length ? Number(filas[0].id) : null;
 }
 
 export async function mediosEfectivo(tx: Tx, medioIds: number[]): Promise<Set<number>> {

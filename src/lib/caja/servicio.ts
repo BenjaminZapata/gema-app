@@ -2,7 +2,7 @@
 import type { NextApiResponse } from "next";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { responderErrorInterno } from "@/lib/errores";
+import { esConflictoDeTransaccion, responderErrorInterno } from "@/lib/errores";
 import { diaArgentina } from "@/lib/ventas/facturacion";
 import type { CajaResumen, DetalleCaja, EstadoCaja, ResultadoCierre } from "@/types/caja";
 import { desglosePorDia, esperadoDeCaja, validarCierre, validarHora } from "./calculos";
@@ -16,6 +16,7 @@ export class ErrorDeCaja extends Error {
 
 export function responderErrorDeCaja(res: NextApiResponse, error: unknown) {
   if (error instanceof ErrorDeCaja) return res.status(error.status).json({ error: error.message });
+  if (esConflictoDeTransaccion(error)) return res.status(409).json({ error: "Otra operación se hizo al mismo tiempo, volvé a intentar" });
   return responderErrorInterno(res, error);
 }
 

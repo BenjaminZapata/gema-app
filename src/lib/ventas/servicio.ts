@@ -1,7 +1,7 @@
 // Escrituras y lecturas de ventas. Toda la lógica que toca varias tablas vive acá, dentro de transacciones.
 import type { NextApiResponse } from "next";
 import { prisma } from "@/lib/prisma";
-import { responderErrorInterno } from "@/lib/errores";
+import { esConflictoDeTransaccion, responderErrorInterno } from "@/lib/errores";
 import type { CrearVentaDatos, ModificarVentaDatos } from "@/types/ventasSchemas";
 import type { VentaLectura } from "@/types/ventas";
 import { calcularVenta, MENSAJE_DEBAJO_COSTO, validarDescuento, validarPagos } from "./calculos";
@@ -19,6 +19,7 @@ export class ErrorDeVenta extends Error {
 
 export function responderErrorDeVenta(res: NextApiResponse, error: unknown) {
   if (error instanceof ErrorDeVenta) return res.status(error.status).json({ error: error.message });
+  if (esConflictoDeTransaccion(error)) return res.status(409).json({ error: "Otra operación se hizo al mismo tiempo, volvé a intentar" });
   return responderErrorInterno(res, error);
 }
 

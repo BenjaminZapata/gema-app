@@ -150,3 +150,32 @@ describe("enganches", () => {
     expect((await estadoActual()).esperado).toBe(4300);
   });
 });
+
+describe("ventas simultáneas con el cierre", () => {
+  it("cada venta en efectivo queda en la foto del cierre o pendiente, nunca en una caja ya cerrada sin contar", async () => {
+    for (let i = 0; i < 12; i++) {
+      const { caja } = await abrirCaja(0, ctx.usuarioId);
+      const [cierre] = await Promise.allSettled([cerrarCaja({ contado: 0, motivo: "carrera", quedaParaManana: 0 }, ctx.usuarioId), vender(1000)]);
+      // Si MySQL abortó el cierre por un bloqueo cruzado, se cierra ahora: la regla a verificar es la misma.
+      if (cierre.status === "rejected") await cerrarCaja({ contado: 0, motivo: "carrera", quedaParaManana: 0 }, ctx.usuarioId);
+      const cerrada = await prisma.cajas.findUniqueOrThrow({ where: { id: caja.id } });
+      const enCaja = await prisma.pagosventa.aggregate({ _sum: { monto: true }, where: { cajaId: caja.id, venta: { estado: "ACTIVA" } } });
+      // Lo que quedó asignado a la caja tiene que coincidir con lo que su cierre contó como esperado.
+      expect(enCaja._sum.monto ?? 0).toBe(cerrada.esperado ?? 0);
+      await prisma.pagosventa.updateMany({ where: { cajaId: null, medio: { esEfectivo: true } }, data: { cajaId: ctx.cajasPrevias[0] } });
+    }
+  });
+});
+
+describe("ventas simultáneas con la apertura", () => {
+  it("una venta en efectivo que coincide con la apertura no queda pendiente con la caja ya abierta", async () => {
+    for (let i = 0; i < 12; i++) {
+      const [apertura] = await Promise.allSettled([abrirCaja(0, ctx.usuarioId), vender(1000)]);
+      if (apertura.status === "rejected") await abrirCaja(0, ctx.usuarioId);
+      const estado = await estadoActual();
+      expect(estado.caja).not.toBeNull();
+      expect(estado.pendientes.cantidad).toBe(0);
+      await cerrarCaja({ contado: 0, motivo: "prueba", quedaParaManana: 0 }, ctx.usuarioId);
+    }
+  });
+});
