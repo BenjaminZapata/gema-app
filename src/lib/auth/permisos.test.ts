@@ -15,6 +15,8 @@ const ESPERADO: Record<Accion, [boolean, boolean, boolean]> = {
   "stock.ingresar": [true, true, true],
   "stock.verMovimientos": [true, true, false],
   "actividad.ver": [true, false, false],
+  "caja.operar": [true, true, true],
+  "caja.historial": [true, true, true],
   "ventas.leer": [true, true, true],
   "ventas.crear": [true, true, true],
   "ventas.anular": [true, true, true],

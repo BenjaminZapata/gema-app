@@ -16,6 +16,9 @@ export async function middleware(req: NextRequest) {
   if (pathname.startsWith("/actividad") && !puede(sesion.rol, "actividad.ver")) {
     return NextResponse.redirect(new URL("/ventas", req.url));
   }
+  if (pathname.startsWith("/configuracion") && !puede(sesion.rol, "configuracion.editar")) {
+    return NextResponse.redirect(new URL("/ventas", req.url));
+  }
   return NextResponse.next();
 }
 

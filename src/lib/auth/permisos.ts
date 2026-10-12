@@ -18,6 +18,8 @@ export const PERMISOS = {
   "stock.ingresar": TODOS,
   "stock.verMovimientos": DUENO_Y_GERENTE,
   "actividad.ver": SOLO_DUENO,
+  "caja.operar": TODOS,
+  "caja.historial": TODOS,
   "ventas.leer": TODOS,
   "ventas.crear": TODOS,
   "ventas.anular": TODOS,
