@@ -52,7 +52,7 @@ export default function GastosPage() {
         const enriched = raw.map((g: Gasto) => {
           const observ = (g.observaciones ?? "") as string;
           const parts = observ.split(" - ");
-          const metodoPago = parts[0] ? parts[0].trim() : undefined;
+          const metodoPago = g.medio?.nombre ?? (parts[0] ? parts[0].trim() : undefined);
           return { ...g, metodoPago };
         });
         setGastos(enriched);
@@ -115,7 +115,7 @@ export default function GastosPage() {
   const handleGastoAdded = (gasto: Gasto) => {
     const observ = gasto.observaciones ?? "";
     const parts = observ.split(" - ");
-    const metodoPago = parts[0] ? parts[0].trim() : undefined;
+    const metodoPago = gasto.medio?.nombre ?? (parts[0] ? parts[0].trim() : undefined);
     setGastos((prev) => [{ ...gasto, metodoPago }, ...prev]);
     setPage(1);
   };
@@ -200,6 +200,7 @@ export default function GastosPage() {
                         </Typography>
                       ) : null}
                       {gasto.observaciones ? <Typography variant="body2">Observaciones: {gasto.observaciones}</Typography> : null}
+                      {gasto.afectaCaja ? <Typography variant="body2" color="text.secondary">Descontado de caja</Typography> : null}
                     </Box>
                   </Box>
                 ))}

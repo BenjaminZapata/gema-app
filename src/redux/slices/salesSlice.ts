@@ -28,11 +28,12 @@ const initialState: salesSliceTypes = {
 //* metodos de pago
 export const addPaymentMethod = createAsyncThunk(
   "sales/addPaymentMethod",
-  async (data: { nombre: string; observaciones?: string }) => {
+  async (data: { nombre: string; observaciones?: string; esEfectivo?: boolean }) => {
     try {
       const res = await axios.post(`${localURL}/api/paymentmethods`, {
         nombre: data.nombre,
         observaciones: data.observaciones,
+        esEfectivo: data.esEfectivo === true,
       });
       toast.success("Se ha creado el metodo de pago");
       return res.data;

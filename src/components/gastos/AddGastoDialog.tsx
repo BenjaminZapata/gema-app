@@ -3,11 +3,13 @@
 import React, { useEffect, useState } from "react";
 import {
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   FormControl,
+  FormControlLabel,
   InputLabel,
   MenuItem,
   Select,
@@ -23,6 +25,7 @@ type PaymentMethod = {
   id: number;
   nombre: string;
   observaciones?: string | null;
+  esEfectivo?: boolean;
 };
 
 export type Gasto = {
@@ -34,6 +37,10 @@ export type Gasto = {
   total: number;
   usuarioId?: number | null;
   usuario?: { id: number; nombre: string } | null;
+  medioId?: number | null;
+  afectaCaja?: boolean;
+  cajaId?: number | null;
+  medio?: { id: number; nombre: string; esEfectivo: boolean } | null;
 };
 
 interface AddGastoDialogProps {
@@ -59,6 +66,7 @@ export const AddGastoDialog = ({
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [afectaCaja, setAfectaCaja] = useState(false);
   const puedeSueldos = usePermiso("gastos.sueldos");
 
   useEffect(() => {
@@ -73,7 +81,7 @@ export const AddGastoDialog = ({
         const data = await response.json();
         setPaymentMethods(Array.isArray(data) ? data : []);
         if (Array.isArray(data) && data.length > 0) {
-          setSelectedPaymentMethod(data[0].nombre);
+          setSelectedPaymentMethod(String(data[0].id));
         }
       } catch (error) {
         console.error(error);
@@ -83,30 +91,31 @@ export const AddGastoDialog = ({
     loadPaymentMethods();
   }, [open]);
 
+  // Por defecto descuenta de la caja si el medio es efectivo; el usuario puede cambiarlo.
+  useEffect(() => {
+    const medio = paymentMethods.find((m) => String(m.id) === selectedPaymentMethod);
+    setAfectaCaja(!!medio?.esEfectivo);
+  }, [selectedPaymentMethod, paymentMethods]);
+
   const handleDialogClose = () => {
     setOpen(false);
     setFormData(getDefaultFormValues());
     setSelectedPaymentMethod("");
+    setAfectaCaja(false);
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsSubmitting(true);
 
-    const paymentMethodLabel = selectedPaymentMethod?.trim();
-    const baseObservaciones = formData.observaciones?.trim() || "";
-    const observacionesValue = paymentMethodLabel
-      ? baseObservaciones
-        ? `${paymentMethodLabel} - ${baseObservaciones}`
-        : paymentMethodLabel
-      : baseObservaciones || undefined;
-
     const payload = {
       nombre: formData.nombre.trim(),
       tipo: formData.tipo,
       fecha: formData.fecha,
-      observaciones: observacionesValue,
+      observaciones: formData.observaciones?.trim() || undefined,
       total: Number(formData.total),
+      medioId: Number(selectedPaymentMethod),
+      afectaCaja,
     };
 
     try {
@@ -232,7 +241,7 @@ export const AddGastoDialog = ({
               </MenuItem>
             ) : (
               paymentMethods.map((method) => (
-                <MenuItem key={method.id} value={method.nombre}>
+                <MenuItem key={method.id} value={String(method.id)}>
                 {/* Solo dejo la primera letra en mayúscula */}
                   {method.nombre.charAt(0).toUpperCase() + method.nombre.slice(1).toLowerCase()}
                 </MenuItem>
@@ -240,6 +249,10 @@ export const AddGastoDialog = ({
             )}
           </Select>
         </FormControl>
+        <FormControlLabel
+          control={<Checkbox checked={afectaCaja} onChange={(e) => setAfectaCaja(e.target.checked)} />}
+          label="Descontar este gasto de la caja del día"
+        />
         <TextField
           id="observaciones"
           name="observaciones"
