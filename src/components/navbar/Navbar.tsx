@@ -5,6 +5,7 @@ import { Avatar, Box, Typography } from "@mui/material";
 import { LinkButton, StyledNavbar } from "./StyledComponents";
 import { usePathname, useRouter } from "next/navigation";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
+import ContactPhoneIcon from "@mui/icons-material/ContactPhone";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
 import GroupIcon from "@mui/icons-material/Group";
 import HomeIcon from "@mui/icons-material/Home";
@@ -25,6 +26,7 @@ const menuOptions: Array<{ name: string; link: string; icon: React.ReactNode; pe
   { name: "Productos", link: "/productos", icon: <FormatListBulletedIcon sx={{ width: "32px" }} /> },
   { name: "Ingreso de stock", link: "/ingreso", icon: <MoveToInboxIcon sx={{ width: "32px" }} />, permiso: "stock.ingresar" },
   { name: "Ventas", link: "/ventas", icon: <ShoppingCartIcon sx={{ width: "32px" }} /> },
+  { name: "Clientes", link: "/clientes", icon: <ContactPhoneIcon sx={{ width: "32px" }} />, permiso: "clientes.ver" },
   { name: "Facturación", link: "/facturacion", icon: <ReceiptLongIcon sx={{ width: "32px" }} />, permiso: "ventas.facturar" },
   { name: "Caja", link: "/caja", icon: <PointOfSaleIcon sx={{ width: "32px" }} />, permiso: "caja.historial" },
   { name: "Gastos", link: "/gastos", icon: <AttachMoneyIcon sx={{ width: "32px" }} /> },
