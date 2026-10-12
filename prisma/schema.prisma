@@ -63,14 +63,16 @@ model gastos {
 }
 
 model mediosdepago {
-  id            Int     @id @default(autoincrement())
-  nombre        String
-  observaciones String?
-  esEfectivo    Boolean @default(false)
+  id                Int     @id @default(autoincrement())
+  nombre            String
+  observaciones     String?
+  esEfectivo        Boolean @default(false)
+  esCuentaCorriente Boolean @default(false)
 
-  ventas ventas[]
-  pagos  pagosventa[]
-  gastos gastos[]
+  ventas             ventas[]
+  pagos              pagosventa[]
+  gastos             gastos[]
+  movimientosCliente movimientoscliente[]
 }
 
 model productos {
@@ -126,15 +128,18 @@ model ventas {
   facturaCuitRazon    String?     @db.VarChar(191)
   modificadaEn        DateTime?   @db.DateTime(3)
   modificadaPorId     Int?
+  clienteId           Int?
 
-  mediodepago     mediosdepago?      @relation(fields: [mediosdepago], references: [id], onDelete: Restrict)
-  detalles        detalledeventas[]
-  pagos           pagosventa[]
-  movimientos     movimientosstock[]
-  movimientosCaja movimientoscaja[]
-  usuario         usuarios?          @relation("VentaUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
-  anuladaPor      usuarios?          @relation("VentaAnuladaPor", fields: [anuladaPorId], references: [id], onDelete: Restrict)
-  modificadaPor   usuarios?          @relation("VentaModificadaPor", fields: [modificadaPorId], references: [id], onDelete: Restrict)
+  mediodepago        mediosdepago?        @relation(fields: [mediosdepago], references: [id], onDelete: Restrict)
+  detalles           detalledeventas[]
+  pagos              pagosventa[]
+  movimientos        movimientosstock[]
+  movimientosCaja    movimientoscaja[]
+  cliente            clientes?            @relation(fields: [clienteId], references: [id])
+  movimientosCliente movimientoscliente[]
+  usuario            usuarios?            @relation("VentaUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+  anuladaPor         usuarios?            @relation("VentaAnuladaPor", fields: [anuladaPorId], references: [id], onDelete: Restrict)
+  modificadaPor      usuarios?            @relation("VentaModificadaPor", fields: [modificadaPorId], references: [id], onDelete: Restrict)
 }
 
 model pagosventa {
@@ -175,16 +180,18 @@ model usuarios {
   ultimoLogin      DateTime? @db.DateTime(3)
   sesionVersion    Int       @default(0)
 
-  ventas            ventas[]           @relation("VentaUsuario")
-  ventasAnuladas    ventas[]           @relation("VentaAnuladaPor")
-  ventasModificadas ventas[]           @relation("VentaModificadaPor")
-  pagosFacturados   pagosventa[]
-  movimientos       movimientosstock[]
-  actividad         actividad[]
-  cajasAbiertas     cajas[]            @relation("CajaAbiertaPor")
-  cajasCerradas     cajas[]            @relation("CajaCerradaPor")
-  movimientosCaja   movimientoscaja[]
-  gastos            gastos[]
+  ventas             ventas[]             @relation("VentaUsuario")
+  ventasAnuladas     ventas[]             @relation("VentaAnuladaPor")
+  ventasModificadas  ventas[]             @relation("VentaModificadaPor")
+  pagosFacturados    pagosventa[]
+  movimientos        movimientosstock[]
+  actividad          actividad[]
+  cajasAbiertas      cajas[]              @relation("CajaAbiertaPor")
+  cajasCerradas      cajas[]              @relation("CajaCerradaPor")
+  movimientosCaja    movimientoscaja[]
+  clientesCreados    clientes[]
+  movimientosCliente movimientoscliente[]
+  gastos             gastos[]
 }
 
 enum TipoMovimiento {
@@ -265,11 +272,12 @@ model cajas {
   motivoDiferencia String?   @db.VarChar(255)
   quedaParaManana  Int?
 
-  abiertaPor  usuarios?         @relation("CajaAbiertaPor", fields: [abiertaPorId], references: [id])
-  cerradaPor  usuarios?         @relation("CajaCerradaPor", fields: [cerradaPorId], references: [id])
+  abiertaPor  usuarios?            @relation("CajaAbiertaPor", fields: [abiertaPorId], references: [id])
+  cerradaPor  usuarios?            @relation("CajaCerradaPor", fields: [cerradaPorId], references: [id])
   movimientos movimientoscaja[]
   pagos       pagosventa[]
   gastos      gastos[]
+  cobros      movimientoscliente[]
 }
 
 model movimientoscaja {
@@ -292,4 +300,61 @@ model movimientoscaja {
 model configuracion {
   clave String @id @db.VarChar(50)
   valor String @db.VarChar(255)
+}
+
+enum EstadoCliente {
+  ACTIVO
+  SUSPENDIDO
+}
+
+enum TipoMovimientoCliente {
+  COMPRA
+  PAGO
+  AJUSTE
+  ANULACION
+}
+
+model clientes {
+  id                 Int           @id @default(autoincrement())
+  nombre             String        @db.VarChar(191)
+  telefono           String        @db.VarChar(50)
+  email              String?       @db.VarChar(191)
+  limiteCredito      Int           @default(0)
+  saldo              Int           @default(0)
+  estado             EstadoCliente @default(ACTIVO)
+  deudaDesde         DateTime?     @db.DateTime(3)
+  ultimoPagoEn       DateTime?     @db.DateTime(3)
+  ultimoMovimientoEn DateTime?     @db.DateTime(3)
+  creadoEn           DateTime      @db.DateTime(3)
+  creadoPorId        Int?
+
+  creadoPor   usuarios?            @relation(fields: [creadoPorId], references: [id])
+  movimientos movimientoscliente[]
+  ventas      ventas[]
+
+  @@index([nombre])
+  @@index([telefono])
+}
+
+model movimientoscliente {
+  id          Int                   @id @default(autoincrement())
+  clienteId   Int
+  tipo        TipoMovimientoCliente
+  monto       Int
+  saldoNuevo  Int
+  ventaId     Int?
+  medioId     Int?
+  cajaId      Int?
+  observacion String?               @db.VarChar(255)
+  usuarioId   Int
+  fecha       DateTime              @db.DateTime(3)
+
+  cliente clientes      @relation(fields: [clienteId], references: [id])
+  venta   ventas?       @relation(fields: [ventaId], references: [id])
+  medio   mediosdepago? @relation(fields: [medioId], references: [id], onDelete: Restrict)
+  caja    cajas?        @relation(fields: [cajaId], references: [id])
+  usuario usuarios      @relation(fields: [usuarioId], references: [id])
+
+  @@index([clienteId, fecha])
+  @@index([cajaId])
 }
