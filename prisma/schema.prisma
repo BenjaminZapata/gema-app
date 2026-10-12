@@ -79,10 +79,13 @@ model productos {
   proveedor         Int
   observaciones     String?
   fechamodificacion DateTime  @db.DateTime(3)
+  activo            Boolean   @default(true)
 
-  categoria_fk categorias        @relation(fields: [categoria], references: [id])
-  proveedor_fk proveedor         @relation(fields: [proveedor], references: [id])
+  categoria_fk categorias         @relation(fields: [categoria], references: [id])
+  proveedor_fk proveedor          @relation(fields: [proveedor], references: [id])
   ventas       detalledeventas[]
+  movimientos  movimientosstock[]
+  actividad    actividad[]
 }
 
 model proveedor {
@@ -117,12 +120,13 @@ model ventas {
   modificadaEn        DateTime?   @db.DateTime(3)
   modificadaPorId     Int?
 
-  mediodepago   mediosdepago?     @relation(fields: [mediosdepago], references: [id], onDelete: Restrict)
+  mediodepago   mediosdepago?      @relation(fields: [mediosdepago], references: [id], onDelete: Restrict)
   detalles      detalledeventas[]
   pagos         pagosventa[]
-  usuario       usuarios?         @relation("VentaUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
-  anuladaPor    usuarios?         @relation("VentaAnuladaPor", fields: [anuladaPorId], references: [id], onDelete: Restrict)
-  modificadaPor usuarios?         @relation("VentaModificadaPor", fields: [modificadaPorId], references: [id], onDelete: Restrict)
+  movimientos   movimientosstock[]
+  usuario       usuarios?          @relation("VentaUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+  anuladaPor    usuarios?          @relation("VentaAnuladaPor", fields: [anuladaPorId], references: [id], onDelete: Restrict)
+  modificadaPor usuarios?          @relation("VentaModificadaPor", fields: [modificadaPorId], references: [id], onDelete: Restrict)
 }
 
 model pagosventa {
@@ -160,9 +164,67 @@ model usuarios {
   ultimoLogin      DateTime? @db.DateTime(3)
   sesionVersion    Int       @default(0)
 
-  ventas            ventas[]     @relation("VentaUsuario")
-  ventasAnuladas    ventas[]     @relation("VentaAnuladaPor")
-  ventasModificadas ventas[]     @relation("VentaModificadaPor")
+  ventas            ventas[]           @relation("VentaUsuario")
+  ventasAnuladas    ventas[]           @relation("VentaAnuladaPor")
+  ventasModificadas ventas[]           @relation("VentaModificadaPor")
   pagosFacturados   pagosventa[]
+  movimientos       movimientosstock[]
+  actividad         actividad[]
   gastos            gastos[]
+}
+
+enum TipoMovimiento {
+  VENTA
+  ANULACION
+  INGRESO
+  RECUENTO
+  ROTURA_PERDIDA
+  CORRECCION
+  ALTA
+}
+
+enum AccionActividad {
+  ALTA
+  MODIFICACION
+  BAJA
+  REACTIVACION
+}
+
+model movimientosstock {
+  id            Int            @id @default(autoincrement())
+  productoId    String
+  tipo          TipoMovimiento
+  cantidad      Int
+  stockAnterior Int
+  stockNuevo    Int
+  usuarioId     Int
+  fecha         DateTime       @db.DateTime(3)
+  ventaId       Int?
+  observacion   String?        @db.VarChar(255)
+
+  producto productos @relation(fields: [productoId], references: [id])
+  usuario  usuarios  @relation(fields: [usuarioId], references: [id])
+  venta    ventas?   @relation(fields: [ventaId], references: [id], onDelete: Restrict)
+
+  @@index([productoId, fecha])
+  @@index([tipo, fecha])
+  @@index([ventaId])
+}
+
+model actividad {
+  id            Int             @id @default(autoincrement())
+  fecha         DateTime        @db.DateTime(3)
+  usuarioId     Int
+  productoId    String
+  accion        AccionActividad
+  campo         String?         @db.VarChar(50)
+  valorAnterior String?         @db.VarChar(255)
+  valorNuevo    String?         @db.VarChar(255)
+
+  usuario  usuarios  @relation(fields: [usuarioId], references: [id])
+  producto productos @relation(fields: [productoId], references: [id])
+
+  @@index([fecha])
+  @@index([usuarioId, fecha])
+  @@index([productoId, fecha])
 }
