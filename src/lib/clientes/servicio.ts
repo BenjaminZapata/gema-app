@@ -69,10 +69,13 @@ export async function cambiarEstado(id: number, estado: "ACTIVO" | "SUSPENDIDO")
   return aLectura(await prisma.clientes.update({ where: { id }, data: { estado } }));
 }
 
+// La fila se lee con la misma consulta que la bloquea: una lectura común dentro de la transacción usaría la foto
+// tomada al principio (por ejemplo, en crearVenta) y no vería la venta a cuenta que otra transacción acaba de confirmar.
 async function bloquear(tx: Tx, id: number): Promise<ClienteFila> {
-  const filas = await tx.$queryRaw<{ id: number }[]>`SELECT id FROM clientes WHERE id = ${id} FOR UPDATE`;
+  const filas = await tx.$queryRaw<ClienteFila[]>`SELECT * FROM clientes WHERE id = ${id} FOR UPDATE`;
   if (filas.length === 0) throw new ErrorDeCliente(404, "Cliente no encontrado");
-  return tx.clientes.findUniqueOrThrow({ where: { id } });
+  const f = filas[0];
+  return { ...f, id: Number(f.id), saldo: Number(f.saldo), limiteCredito: Number(f.limiteCredito), creadoPorId: f.creadoPorId === null ? null : Number(f.creadoPorId) };
 }
 
 async function aplicarMovimiento(

@@ -24,32 +24,37 @@ type Tx = Prisma.TransactionClient;
 
 const PAGOS_PENDIENTES = { cajaId: null, medio: { esEfectivo: true }, venta: { estado: "ACTIVA" as const } };
 const GASTOS_PENDIENTES = { cajaId: null, afectaCaja: true, medio: { esEfectivo: true } };
+// Cobros de cuenta corriente en efectivo sin caja: los absorbe la próxima apertura.
+const COBROS_PENDIENTES = { tipo: "PAGO" as const, cajaId: null, medio: { esEfectivo: true } };
 const HORA_CIERRE_POR_DEFECTO = "20:30";
 
 async function sumasDeCaja(tx: Tx, cajaId: number) {
-  const [pagos, movimientos, gastos] = await Promise.all([
+  const [pagos, movimientos, gastos, cobros] = await Promise.all([
     tx.pagosventa.aggregate({ _sum: { monto: true }, where: { cajaId, venta: { estado: "ACTIVA" } } }),
     tx.movimientoscaja.groupBy({ by: ["tipo"], _sum: { monto: true }, where: { cajaId } }),
     tx.gastos.aggregate({ _sum: { total: true }, where: { cajaId } }),
+    // Los pagos de cuenta corriente se guardan con monto negativo (bajan la deuda): en caja suman.
+    tx.movimientoscliente.aggregate({ _sum: { monto: true }, where: { cajaId, tipo: "PAGO" } }),
   ]);
   const de = (tipo: string) => movimientos.find((m) => m.tipo === tipo)?._sum.monto ?? 0;
   return {
     pagosEfectivo: pagos._sum.monto ?? 0,
-    ingresos: de("INGRESO"),
+    ingresos: de("INGRESO") - (cobros._sum.monto ?? 0),
     retiros: de("RETIRO") + de("RETIRO_CIERRE") + de("DEVOLUCION"),
     gastosEfectivo: gastos._sum.total ?? 0,
   };
 }
 
 async function pendientes(tx: Tx) {
-  const [pagos, gastos, devoluciones] = await Promise.all([
+  const [pagos, gastos, devoluciones, cobros] = await Promise.all([
     tx.pagosventa.aggregate({ _sum: { monto: true }, _count: true, where: PAGOS_PENDIENTES }),
     tx.gastos.aggregate({ _sum: { total: true }, where: GASTOS_PENDIENTES }),
     tx.movimientoscaja.aggregate({ _sum: { monto: true }, where: { cajaId: null } }),
+    tx.movimientoscliente.aggregate({ _sum: { monto: true }, _count: true, where: COBROS_PENDIENTES }),
   ]);
   return {
-    cantidad: pagos._count,
-    monto: (pagos._sum.monto ?? 0) - (gastos._sum.total ?? 0) - (devoluciones._sum.monto ?? 0),
+    cantidad: pagos._count + cobros._count,
+    monto: (pagos._sum.monto ?? 0) - (gastos._sum.total ?? 0) - (devoluciones._sum.monto ?? 0) - (cobros._sum.monto ?? 0),
   };
 }
 
@@ -76,6 +81,17 @@ async function gastosHoyPorMedio(tx: Tx) {
   return filas.map((f) => ({ medioId: f.medioId as number, total: f._sum.total ?? 0 }));
 }
 
+// Cobros de cuenta corriente de hoy (hora Argentina), por medio: suman al desglose del día.
+async function cobrosHoyPorMedio(tx: Tx) {
+  const hoy = diaArgentina(new Date());
+  const filas = await tx.movimientoscliente.groupBy({
+    by: ["medioId"],
+    _sum: { monto: true },
+    where: { tipo: "PAGO", medioId: { not: null }, fecha: { gte: new Date(`${hoy}T00:00:00.000-03:00`) } },
+  });
+  return filas.map((f) => ({ medioId: f.medioId as number, total: -(f._sum.monto ?? 0) }));
+}
+
 export async function estadoActual(): Promise<EstadoCaja> {
   return prisma.$transaction(async (tx) => {
     const caja = await tx.cajas.findUnique({ where: { abiertaUnica: 1 }, include: { abiertaPor: { select: { nombre: true } } } });
@@ -89,6 +105,7 @@ export async function estadoActual(): Promise<EstadoCaja> {
       horaCierre: await leerHoraCierre(tx),
       fondoPropuesto: ultimaCerrada?.quedaParaManana ?? 0,
       gastosHoyPorMedio: await gastosHoyPorMedio(tx),
+      cobrosHoyPorMedio: await cobrosHoyPorMedio(tx),
     };
   });
 }
@@ -111,6 +128,7 @@ export async function abrirCaja(fondoInicial: number, usuarioId: number) {
       await tx.pagosventa.updateMany({ where: PAGOS_PENDIENTES, data: { cajaId: caja.id } });
       await tx.gastos.updateMany({ where: GASTOS_PENDIENTES, data: { cajaId: caja.id } });
       await tx.movimientoscaja.updateMany({ where: { cajaId: null }, data: { cajaId: caja.id } });
+      await tx.movimientoscliente.updateMany({ where: COBROS_PENDIENTES, data: { cajaId: caja.id } });
       return { caja, pendientesAsignados: asignados };
     });
   } catch (error) {
@@ -208,10 +226,11 @@ export async function detalleCaja(id: number): Promise<DetalleCaja> {
   return prisma.$transaction(async (tx) => {
     const caja = await tx.cajas.findUnique({ where: { id }, include: CON_USUARIOS });
     if (!caja) throw new ErrorDeCaja(404, "Caja no encontrada");
-    const [movimientos, pagos, gastos] = await Promise.all([
+    const [movimientos, pagos, gastos, cobros] = await Promise.all([
       tx.movimientoscaja.findMany({ where: { cajaId: id }, include: { usuario: { select: { nombre: true } } }, orderBy: { fecha: "asc" } }),
       pagosEfectivoDe(tx, id),
       tx.gastos.findMany({ where: { cajaId: id }, select: { id: true, nombre: true, total: true, fecha: true }, orderBy: { fecha: "asc" } }),
+      tx.movimientoscliente.findMany({ where: { cajaId: id, tipo: "PAGO" }, include: { cliente: { select: { nombre: true } } }, orderBy: { fecha: "asc" } }),
     ]);
     const esperado = caja.cerradaEn ? null : esperadoDeCaja({ fondoInicial: caja.fondoInicial, ...(await sumasDeCaja(tx, id)) });
     return {
@@ -219,6 +238,7 @@ export async function detalleCaja(id: number): Promise<DetalleCaja> {
       movimientos: movimientos.map((m) => ({ id: m.id, tipo: m.tipo, monto: m.monto, motivo: m.motivo, usuario: m.usuario.nombre, fecha: m.fecha.toISOString(), ventaId: m.ventaId })),
       ventas: pagos.map((p) => ({ ventaId: p.venta.id, fecha: p.venta.fecha.toISOString(), monto: p.monto, anulada: p.venta.estado === "ANULADA" })),
       gastos: gastos.map((g) => ({ ...g, fecha: g.fecha.toISOString() })),
+      cobros: cobros.map((c) => ({ id: c.id, cliente: c.cliente.nombre, monto: -c.monto, fecha: c.fecha.toISOString() })),
       desglosePorDia: desglosePorDia(pagos.filter((p) => p.venta.estado === "ACTIVA").map((p) => ({ fecha: p.venta.fecha, monto: p.monto }))),
     };
   });

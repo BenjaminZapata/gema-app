@@ -27,6 +27,15 @@ const medios = [
 ];
 
 describe("resumenDelDia", () => {
+  it("suma los cobros de cuenta corriente del día a su medio", () => {
+    const hoy = new Date("2026-10-11T18:00:00.000Z");
+    const r = resumenDelDia([venta({ id: 1 })], medios, hoy, [], [{ medioId: 2, total: 400 }]);
+    expect(r.porMedio).toEqual([
+      { id: 1, nombre: "EFECTIVO", total: 1000 },
+      { id: 2, nombre: "POSNET", total: 400 },
+    ]);
+  });
+
   it("resta los gastos del día que afectan caja de cada medio", () => {
     const hoy = new Date("2026-10-11T18:00:00.000Z");
     const r = resumenDelDia([venta({ id: 1 })], medios, hoy, [{ medioId: 1, total: 300 }, { medioId: 2, total: 50 }]);

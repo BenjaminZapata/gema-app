@@ -7,6 +7,7 @@ import type { VentaLectura } from "@/types/ventas";
 import { calcularVenta, MENSAJE_DEBAJO_COSTO, validarDescuento, validarPagos } from "./calculos";
 import { registrarMovimiento } from "@/lib/productos/movimientos";
 import { cajaAbiertaId, cajaEstaCerrada, mediosEfectivo } from "@/lib/caja/enganches";
+import { ErrorDeCliente, registrarAnulacion, registrarCompra } from "@/lib/clientes/servicio";
 import { aVentaLectura, SELECT_VENTA } from "./consultas";
 import { agruparPorDiaYMedio, type GrupoFacturacion } from "./facturacion";
 
@@ -64,6 +65,11 @@ export async function crearVenta(datos: CrearVentaDatos, usuarioId: number): Pro
     const errorPagos = validarPagos(calculo.total, datos.pagos);
     if (errorPagos) throw new ErrorDeVenta(400, errorPagos);
     await validarMedios(tx, datos.pagos.map((p) => p.medioId));
+    // Cuenta corriente: un solo renglón por venta y con cliente elegido.
+    const cuentas = await tx.mediosdepago.findMany({ where: { id: { in: datos.pagos.map((p) => p.medioId) }, esCuentaCorriente: true }, select: { id: true } });
+    const pagosACuenta = datos.pagos.filter((p) => cuentas.some((c) => c.id === p.medioId));
+    if (pagosACuenta.length > 1) throw new ErrorDeVenta(400, "Solo puede haber un pago a cuenta corriente por venta");
+    if (pagosACuenta.length === 1 && !datos.clienteId) throw new ErrorDeVenta(400, "Elegí el cliente para la cuenta corriente");
 
     // Descuento atómico: si dos ventas compiten por la última unidad, la segunda no encuentra stock suficiente.
     const stockFinal = new Map<string, number>();
@@ -86,6 +92,7 @@ export async function crearVenta(datos: CrearVentaDatos, usuarioId: number): Pro
         fecha: new Date(),
         total: calculo.total,
         usuarioId,
+        clienteId: pagosACuenta.length === 1 ? datos.clienteId : null,
         solicitaFactura: datos.factura !== undefined,
         facturaEmail: datos.factura?.email ?? null,
         facturaCuitRazon: datos.factura?.cuitRazon || null,
@@ -115,6 +122,14 @@ export async function crearVenta(datos: CrearVentaDatos, usuarioId: number): Pro
         usuarioId,
         ventaId: venta.id,
       });
+    }
+    if (pagosACuenta.length === 1) {
+      try {
+        await registrarCompra(tx, { clienteId: datos.clienteId!, ventaId: venta.id, monto: pagosACuenta[0].monto, usuarioId });
+      } catch (error) {
+        if (error instanceof ErrorDeCliente) throw new ErrorDeVenta(error.status, error.message);
+        throw error;
+      }
     }
     return venta.id;
   });
@@ -171,6 +186,7 @@ export async function anularVenta(id: number, motivo: string, usuarioId: number)
         });
       }
     }
+    await registrarAnulacion(tx, { ventaId: id, usuarioId });
     const requiereNotaCredito = (await tx.pagosventa.count({ where: { ventaId: id, facturado: true } })) > 0;
     if (requiereNotaCredito) await tx.ventas.update({ where: { id }, data: { requiereNotaCredito: true } });
     return { requiereNotaCredito };
@@ -185,6 +201,14 @@ export async function modificarVenta(id: number, datos: ModificarVentaDatos, usu
     if (venta.pagos.some((p) => p.facturado)) throw new ErrorDeVenta(409, MENSAJE_PAGOS_FACTURADOS);
 
     if (datos.pagos) {
+      const cuentaIds = new Set(
+        (await tx.mediosdepago.findMany({ where: { esCuentaCorriente: true }, select: { id: true } })).map((m) => m.id)
+      );
+      const renglonCuenta = (pagos: { medioId: number; monto: number }[]) =>
+        JSON.stringify(pagos.filter((p) => cuentaIds.has(p.medioId)).map((p) => [p.medioId, p.monto]));
+      if (renglonCuenta(venta.pagos) !== renglonCuenta(datos.pagos)) {
+        throw new ErrorDeVenta(409, "Los pagos a cuenta corriente no se pueden modificar: anulá la venta y cargala de nuevo.");
+      }
       for (const p of venta.pagos) {
         if (await cajaEstaCerrada(tx, p.cajaId)) {
           throw new ErrorDeVenta(409, "El efectivo de esta venta ya está en una caja cerrada: no se pueden cambiar los pagos.");

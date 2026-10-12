@@ -37,7 +37,7 @@ export const useSalesPage = () => {
   }, [cargado, statusSales, statusProducts, statusPaymentMethods]);
 
   const resumenHoy = useMemo(
-    () => resumenDelDia(sales, paymentMethods, new Date(), estadoCaja?.gastosHoyPorMedio ?? []),
+    () => resumenDelDia(sales, paymentMethods, new Date(), estadoCaja?.gastosHoyPorMedio ?? [], estadoCaja?.cobrosHoyPorMedio ?? []),
     [sales, paymentMethods, estadoCaja]
   );
 

@@ -20,6 +20,7 @@ export const crearVentaSchema = z.object({
   lineas: z.array(linea).min(1, "La venta no tiene productos"),
   pagos: z.array(pago),
   factura: factura.optional(),
+  clienteId: z.number().int().positive().optional(),
 });
 
 export const modificarVentaSchema = z

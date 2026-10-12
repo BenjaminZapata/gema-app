@@ -7,6 +7,7 @@ export interface EstadoCaja {
   horaCierre: string;
   fondoPropuesto: number;
   gastosHoyPorMedio: { medioId: number; total: number }[];
+  cobrosHoyPorMedio: { medioId: number; total: number }[];
 }
 
 export interface CajaResumen {
@@ -28,6 +29,7 @@ export interface DetalleCaja extends CajaResumen {
   movimientos: { id: number; tipo: string; monto: number; motivo: string; usuario: string; fecha: string; ventaId: number | null }[];
   ventas: { ventaId: number; fecha: string; monto: number; anulada: boolean }[];
   gastos: { id: number; nombre: string; total: number; fecha: string }[];
+  cobros: { id: number; cliente: string; monto: number; fecha: string }[];
   desglosePorDia: { dia: string; total: number }[];
 }
 
