@@ -3,6 +3,7 @@ import type { NextApiResponse } from "next";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { esConflictoDeTransaccion, responderErrorInterno } from "@/lib/errores";
+import ExcelJS from "exceljs";
 import { cajaAbiertaId } from "@/lib/caja/enganches";
 import type { ClienteDatos } from "@/types/clientesSchemas";
 import type { ClienteLectura, FichaCliente } from "@/types/clientes";
@@ -178,4 +179,36 @@ export async function fichaCliente(id: number, desde?: Date, hasta?: Date): Prom
       productos: m.venta ? m.venta.detalles.map((d) => `${d.cantidad} × ${d.producto.nombre}`).join(", ") : null,
     })),
   };
+}
+
+const TIPO_TEXTO = { COMPRA: "Compra", PAGO: "Pago", AJUSTE: "Ajuste", ANULACION: "Anulación" } as const;
+
+export async function historialXlsx(id: number, desde?: Date, hasta?: Date): Promise<Buffer> {
+  const ficha = await fichaCliente(id, desde, hasta);
+  const libro = new ExcelJS.Workbook();
+  const hoja = libro.addWorksheet("Historial");
+  hoja.columns = [
+    { header: "Fecha", key: "fecha", width: 20 },
+    { header: "Tipo", key: "tipo", width: 12 },
+    { header: "Detalle", key: "detalle", width: 60 },
+    { header: "Monto", key: "monto", width: 14, style: { numFmt: '"$" #,##0;[Red]-"$" #,##0' } },
+    { header: "Saldo", key: "saldo", width: 14, style: { numFmt: '"$" #,##0;[Red]-"$" #,##0' } },
+  ];
+  hoja.getRow(1).font = { bold: true };
+  for (const m of ficha.movimientos) {
+    const detalle =
+      m.tipo === "COMPRA" || m.tipo === "ANULACION"
+        ? `Venta N° ${m.ventaId}${m.productos ? `: ${m.productos}` : ""}`
+        : m.tipo === "PAGO"
+          ? `Pago con ${m.medio ?? "—"}`
+          : (m.observacion ?? "");
+    hoja.addRow({
+      fecha: new Date(m.fecha).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", hourCycle: "h23" }),
+      tipo: TIPO_TEXTO[m.tipo],
+      detalle,
+      monto: m.monto,
+      saldo: m.saldoNuevo,
+    });
+  }
+  return Buffer.from(await libro.xlsx.writeBuffer());
 }

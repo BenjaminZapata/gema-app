@@ -2,7 +2,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { MENSAJE_SUSPENDIDO } from "./reglas";
-import { ajustar, cambiarEstado, cobrar, crearCliente, editarCliente, fichaCliente, listarClientes } from "./servicio";
+import ExcelJS from "exceljs";
+import { ajustar, cambiarEstado, cobrar, crearCliente, editarCliente, fichaCliente, historialXlsx, listarClientes } from "./servicio";
 
 const PREFIJO = "PRUEBA-F5";
 const ctx = { usuarioId: 0, efectivo: 0, tarjeta: 0, cuenta: 0 };
@@ -69,5 +70,25 @@ describe("clientes", () => {
     expect((await cambiarEstado(id, "SUSPENDIDO")).estado).toBe("SUSPENDIDO");
     expect((await cambiarEstado(id, "ACTIVO")).estado).toBe("ACTIVO");
     expect(MENSAJE_SUSPENDIDO).toContain("Suspendido");
+  });
+});
+
+describe("exportación", () => {
+  it("una fila por movimiento con fecha, tipo, detalle, monto y saldo; rango sin movimientos da solo encabezados", async () => {
+    const id = await clienteConDeuda("Exporta", 1200);
+    await cobrar(id, { monto: 200, medioId: ctx.tarjeta }, ctx.usuarioId);
+    const libro = new ExcelJS.Workbook();
+    // exceljs tipa su propio Buffer (más viejo que el de Node).
+    await libro.xlsx.load((await historialXlsx(id)) as never);
+    const hoja = libro.getWorksheet("Historial")!;
+    expect(hoja.getRow(1).values).toEqual([undefined, "Fecha", "Tipo", "Detalle", "Monto", "Saldo"]);
+    expect(hoja.rowCount).toBe(3);
+    expect(hoja.getRow(3).getCell(2).value).toBe("Pago");
+    expect(hoja.getRow(3).getCell(4).value).toBe(-200);
+    expect(hoja.getRow(3).getCell(5).value).toBe(1000);
+
+    const vacio = new ExcelJS.Workbook();
+    await vacio.xlsx.load((await historialXlsx(id, new Date("2000-01-01"), new Date("2000-01-02"))) as never);
+    expect(vacio.getWorksheet("Historial")!.rowCount).toBe(1);
   });
 });
