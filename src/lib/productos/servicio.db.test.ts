@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { ajustarStock, cambiarActivo, crearProducto, ingresarStock, listarMovimientos, modificarProducto } from "./servicio";
 import { crearProductoSchema } from "@/types/productosSchemas";
+import { anularVenta, crearVenta } from "@/lib/ventas/servicio";
 
 const PREFIJO = "PRUEBA-F3";
 const ctx = { usuarioId: 0, categoria: 0, proveedor: 0 };
@@ -163,5 +164,43 @@ describe("ingresarStock", () => {
     });
     await expect(ajustarStock(`${PREFIJO}-4`, { tipo: "CORRECCION", valor: 0 }, ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
     await cambiarActivo(`${PREFIJO}-4`, true, ctx.usuarioId);
+  });
+});
+
+describe("ventas y stock", () => {
+  async function medio() {
+    return (await prisma.mediosdepago.create({ data: { nombre: `${PREFIJO} Efectivo ${Date.now()}` } })).id;
+  }
+
+  it("una venta registra VENTA con la venta asociada y su anulación registra ANULACION", async () => {
+    await crearProducto(datosAlta(`${PREFIJO}-5`, 5), ctx.usuarioId);
+    const ventaId = await crearVenta(
+      { lineas: [{ productoId: `${PREFIJO}-5`, cantidad: 2, descuentoCentesimos: 0 }], pagos: [{ medioId: await medio(), monto: 10000 }] },
+      ctx.usuarioId
+    );
+    expect((await listarMovimientos(`${PREFIJO}-5`))[0]).toMatchObject({ tipo: "VENTA", cantidad: -2, stockAnterior: 5, stockNuevo: 3, ventaId });
+    await anularVenta(ventaId, "Prueba", ctx.usuarioId);
+    expect((await listarMovimientos(`${PREFIJO}-5`))[0]).toMatchObject({ tipo: "ANULACION", cantidad: 2, stockAnterior: 3, stockNuevo: 5, ventaId });
+  });
+
+  it("ajuste y venta simultáneos dejan los movimientos encadenados", async () => {
+    const medioId = await medio();
+    await Promise.all([
+      ajustarStock(`${PREFIJO}-5`, { tipo: "ROTURA_PERDIDA", valor: 1 }, ctx.usuarioId),
+      crearVenta({ lineas: [{ productoId: `${PREFIJO}-5`, cantidad: 1, descuentoCentesimos: 0 }], pagos: [{ medioId, monto: 5000 }] }, ctx.usuarioId),
+    ]);
+    const [ultimo, anterior] = await listarMovimientos(`${PREFIJO}-5`);
+    expect(anterior.stockNuevo).toBe(ultimo.stockAnterior);
+    const { stock } = await prisma.productos.findUniqueOrThrow({ where: { id: `${PREFIJO}-5` } });
+    expect(stock).toBe(ultimo.stockNuevo);
+    expect(stock).toBe(3);
+  });
+
+  it("no se puede vender un producto dado de baja", async () => {
+    await cambiarActivo(`${PREFIJO}-5`, false, ctx.usuarioId);
+    await expect(
+      crearVenta({ lineas: [{ productoId: `${PREFIJO}-5`, cantidad: 1, descuentoCentesimos: 0 }], pagos: [{ medioId: await medio(), monto: 5000 }] }, ctx.usuarioId)
+    ).rejects.toThrow(`Producto dado de baja [${PREFIJO}-5]`);
+    await cambiarActivo(`${PREFIJO}-5`, true, ctx.usuarioId);
   });
 });

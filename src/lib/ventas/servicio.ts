@@ -5,6 +5,7 @@ import { responderErrorInterno } from "@/lib/errores";
 import type { CrearVentaDatos, ModificarVentaDatos } from "@/types/ventasSchemas";
 import type { VentaLectura } from "@/types/ventas";
 import { calcularVenta, MENSAJE_DEBAJO_COSTO, validarDescuento, validarPagos } from "./calculos";
+import { registrarMovimiento } from "@/lib/productos/movimientos";
 import { aVentaLectura, SELECT_VENTA } from "./consultas";
 import { agruparPorDiaYMedio, type GrupoFacturacion } from "./facturacion";
 
@@ -35,11 +36,13 @@ export async function crearVenta(datos: CrearVentaDatos, usuarioId: number): Pro
   return prisma.$transaction(async (tx) => {
     const productos = await tx.productos.findMany({
       where: { id: { in: ids } },
-      select: { id: true, nombre: true, precioventa: true, preciocompra: true },
+      select: { id: true, nombre: true, precioventa: true, preciocompra: true, activo: true },
     });
     const porId = new Map(productos.map((p) => [p.id, p]));
     const faltante = ids.find((id) => !porId.has(id));
     if (faltante) throw new ErrorDeVenta(400, `Producto no encontrado [${faltante}]`);
+    const deBaja = ids.find((id) => !porId.get(id)!.activo);
+    if (deBaja) throw new ErrorDeVenta(400, `Producto dado de baja [${deBaja}]`);
 
     for (const l of datos.lineas) {
       const error = validarDescuento(l.descuentoCentesimos);
@@ -61,12 +64,16 @@ export async function crearVenta(datos: CrearVentaDatos, usuarioId: number): Pro
     await validarMedios(tx, datos.pagos.map((p) => p.medioId));
 
     // Descuento atómico: si dos ventas compiten por la última unidad, la segunda no encuentra stock suficiente.
+    const stockFinal = new Map<string, number>();
     for (const l of datos.lineas) {
       const actualizado = await tx.productos.updateMany({
         where: { id: l.productoId, stock: { gte: l.cantidad } },
         data: { stock: { decrement: l.cantidad }, fechamodificacion: new Date() },
       });
       if (actualizado.count === 0) throw new ErrorDeVenta(400, `Stock insuficiente para ${porId.get(l.productoId)!.nombre}`);
+      // La fila quedó bloqueada por el update: este stock es el resultado de esta venta.
+      const { stock } = await tx.productos.findUniqueOrThrow({ where: { id: l.productoId }, select: { stock: true } });
+      stockFinal.set(l.productoId, stock);
     }
 
     const venta = await tx.ventas.create({
@@ -94,6 +101,16 @@ export async function crearVenta(datos: CrearVentaDatos, usuarioId: number): Pro
       },
       select: { id: true },
     });
+    for (const l of datos.lineas) {
+      await registrarMovimiento(tx, {
+        productoId: l.productoId,
+        tipo: "VENTA",
+        cantidad: -l.cantidad,
+        stockNuevo: stockFinal.get(l.productoId)!,
+        usuarioId,
+        ventaId: venta.id,
+      });
+    }
     return venta.id;
   });
 }
@@ -123,9 +140,17 @@ export async function anularVenta(id: number, motivo: string, usuarioId: number)
     }
     const detalles = await tx.detalledeventas.findMany({ where: { ventacodigo: id } });
     for (const d of detalles) {
-      await tx.productos.update({
+      const producto = await tx.productos.update({
         where: { id: d.productocodigo },
         data: { stock: { increment: d.cantidad }, fechamodificacion: new Date() },
+      });
+      await registrarMovimiento(tx, {
+        productoId: d.productocodigo,
+        tipo: "ANULACION",
+        cantidad: d.cantidad,
+        stockNuevo: producto.stock,
+        usuarioId,
+        ventaId: id,
       });
     }
     const requiereNotaCredito = (await tx.pagosventa.count({ where: { ventaId: id, facturado: true } })) > 0;

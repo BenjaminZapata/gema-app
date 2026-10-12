@@ -12,6 +12,8 @@ const PREFIJO = "PRUEBA-F2";
 const ctx = { usuarioId: 0, efectivo: 0, tarjeta: 0 };
 
 async function limpiar() {
+  await prisma.movimientosstock.deleteMany({ where: { productoId: { startsWith: PREFIJO } } });
+  await prisma.actividad.deleteMany({ where: { productoId: { startsWith: PREFIJO } } });
   const ventas = await prisma.ventas.findMany({ where: { detalles: { some: { productocodigo: { startsWith: PREFIJO } } } }, select: { id: true } });
   const ids = ventas.map((v) => v.id);
   await prisma.pagosventa.deleteMany({ where: { ventaId: { in: ids } } });
