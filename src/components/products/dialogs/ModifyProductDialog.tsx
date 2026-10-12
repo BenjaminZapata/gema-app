@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogTitle,
   Tooltip,
+  Typography,
   Theme,
   useTheme,
 } from "@mui/material";
@@ -189,7 +190,10 @@ export const ModifyProductDialog = ({
             pt: (theme: Theme) => `${theme.spacing(1)} !important`,
           }}
         >
-          {addProductsInputs.map((inputConfig) => (
+          <Typography sx={{ width: "100%" }} color="text.secondary">
+            Stock: {product.stock} · Para cambiarlo usá &quot;Ajustar stock&quot;.
+          </Typography>
+          {addProductsInputs.filter((i) => i.nombre !== "stock").map((inputConfig) => (
             <CustomInput
               key={inputConfig.nombre}
               data={inputConfig}
