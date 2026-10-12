@@ -44,7 +44,7 @@ export const ajusteStockSchema = z.object({
 });
 
 export const ingresoStockSchema = z.object({
-  cantidad: z.number().int().positive("La cantidad tiene que ser mayor a 0"),
+  cantidad: z.number().int().positive("La cantidad tiene que ser mayor a 0").max(9999, "La cantidad máxima por ingreso es 9.999"),
   preciocompra: z.number().int().nonnegative().optional(),
   precioventa: z.number().int().nonnegative().optional(),
 });

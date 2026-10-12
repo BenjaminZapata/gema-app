@@ -58,3 +58,12 @@ describe("ajuste e ingreso", () => {
     expect(ingresoStockSchema.parse({ cantidad: 4, preciocompra: 5000 })).toEqual({ cantidad: 4, preciocompra: 5000 });
   });
 });
+
+describe("tope del ingreso", () => {
+  it("rechaza más de 9.999 unidades (por ejemplo, un código escaneado en Cantidad)", () => {
+    expect(ingresoStockSchema.safeParse({ cantidad: 9999 }).success).toBe(true);
+    const r = ingresoStockSchema.safeParse({ cantidad: 12345 });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0].message).toBe("La cantidad máxima por ingreso es 9.999");
+  });
+});

@@ -13,6 +13,15 @@ export const ETIQUETA_TIPO_MOVIMIENTO: Record<TipoMovimiento, string> = {
   ALTA: "Alta",
 };
 
+// Ingreso de mercadería: tope por ingreso y umbral desde el que se pide confirmar. Un código escaneado
+// por error en "Cantidad a sumar" (con el Enter del lector) no debe sumar miles de unidades sin aviso.
+export const MAX_INGRESO = 9999;
+const UMBRAL_CONFIRMAR_INGRESO = 1000;
+
+export function requiereConfirmarIngreso(cantidad: number): boolean {
+  return cantidad >= UMBRAL_CONFIRMAR_INGRESO;
+}
+
 // Recuento: valor = cantidad contada. Rotura o pérdida: valor = unidades perdidas. Corrección: valor = stock correcto.
 export function calcularAjuste(
   tipo: TipoAjuste,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calcularAjuste, ETIQUETA_TIPO_MOVIMIENTO } from "./stock";
+import { calcularAjuste, ETIQUETA_TIPO_MOVIMIENTO, MAX_INGRESO, requiereConfirmarIngreso } from "./stock";
 
 describe("calcularAjuste", () => {
   it("recuento: la diferencia entre lo contado y el sistema, en ambos sentidos", () => {
@@ -28,5 +28,13 @@ describe("ETIQUETA_TIPO_MOVIMIENTO", () => {
   it("tiene texto para cada tipo", () => {
     expect(ETIQUETA_TIPO_MOVIMIENTO.ROTURA_PERDIDA).toBe("Rotura o pérdida");
     expect(Object.keys(ETIQUETA_TIPO_MOVIMIENTO)).toHaveLength(7);
+  });
+});
+
+describe("cantidad de ingreso", () => {
+  it("pide confirmación desde 1.000 unidades y el máximo es 9.999", () => {
+    expect(requiereConfirmarIngreso(999)).toBe(false);
+    expect(requiereConfirmarIngreso(1000)).toBe(true);
+    expect(MAX_INGRESO).toBe(9999);
   });
 });

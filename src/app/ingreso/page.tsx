@@ -7,6 +7,7 @@ import { AddProductDialog } from "@/components/products/ChipProductList/dialogs/
 import { useAppDispatch, useAppSelector } from "@/hooks/reduxHooks";
 import { formatearPesos } from "@/lib/ventas/calculos";
 import { accionDeCodigo, ESPERA_ESCANER_MS } from "@/lib/ventas/carrito";
+import { MAX_INGRESO, requiereConfirmarIngreso } from "@/lib/productos/stock";
 import { getCategories, getProducts, getSuppliers, ingresarStock, reactivarProducto } from "@/redux/slices/productsSlice";
 import type { ProductTypes } from "@/types/CommonTypes";
 
@@ -86,7 +87,12 @@ export default function IngresoPage() {
   };
 
   const cantidadNum = Number(cantidad);
-  const puedeGuardar = !!producto && Number.isInteger(cantidadNum) && cantidadNum > 0 && costo !== "" && precio !== "" && !guardando;
+  const puedeGuardar = !!producto && Number.isInteger(cantidadNum) && cantidadNum > 0 && cantidadNum <= MAX_INGRESO && costo !== "" && precio !== "" && !guardando;
+
+  // Con una cantidad muy alta, Enter no guarda: puede ser un código escaneado por error en Cantidad.
+  const guardarConEnter = () => {
+    if (!requiereConfirmarIngreso(cantidadNum)) guardar();
+  };
 
   const guardar = async () => {
     if (!producto || !puedeGuardar) return;
@@ -149,13 +155,20 @@ export default function IngresoPage() {
             label="Cantidad a sumar"
             value={cantidad}
             onChange={(e) => setCantidad(soloDigitos(e.target.value))}
-            onKeyDown={(e) => e.key === "Enter" && guardar()}
+            onKeyDown={(e) => e.key === "Enter" && guardarConEnter()}
             inputProps={{ inputMode: "numeric" }}
           />
           <Box display="flex" gap={2}>
-            <TextField label="Costo" value={costo} onChange={(e) => setCosto(soloDigitos(e.target.value))} onKeyDown={(e) => e.key === "Enter" && guardar()} fullWidth />
-            <TextField label="Precio de venta" value={precio} onChange={(e) => setPrecio(soloDigitos(e.target.value))} onKeyDown={(e) => e.key === "Enter" && guardar()} fullWidth />
+            <TextField label="Costo" value={costo} onChange={(e) => setCosto(soloDigitos(e.target.value))} onKeyDown={(e) => e.key === "Enter" && guardarConEnter()} fullWidth />
+            <TextField label="Precio de venta" value={precio} onChange={(e) => setPrecio(soloDigitos(e.target.value))} onKeyDown={(e) => e.key === "Enter" && guardarConEnter()} fullWidth />
           </Box>
+          {requiereConfirmarIngreso(cantidadNum) && (
+            <Alert severity="warning">
+              {cantidadNum > MAX_INGRESO
+                ? `La cantidad máxima por ingreso es ${MAX_INGRESO.toLocaleString("es-AR")}.`
+                : `Cantidad muy alta (${cantidadNum.toLocaleString("es-AR")}). Revisá que no sea un código escaneado; para guardar igual, apretá Guardar.`}
+            </Alert>
+          )}
           {cantidadNum > 0 && (
             <Typography>
               Stock: {producto.stock} + {cantidadNum} = {producto.stock + cantidadNum}
