@@ -11,11 +11,14 @@ const mismoDia = (a: Date, b: Date) =>
 export function resumenDelDia(
   ventas: VentaLectura[],
   medios: { id: string | number; nombre: string }[],
-  hoy = new Date()
+  hoy = new Date(),
+  gastosPorMedio: { medioId: number; total: number }[] = []
 ) {
   const delDia = ventasActivas(ventas).filter((v) => mismoDia(new Date(v.fecha), hoy));
   const porMedio = new Map<number, number>();
   delDia.forEach((v) => v.pagos.forEach((p) => porMedio.set(p.medio.id, (porMedio.get(p.medio.id) ?? 0) + p.monto)));
+  // Gastos del día que afectan caja: restan del balance de su medio de pago (efectivo o digital).
+  gastosPorMedio.forEach((g) => porMedio.set(g.medioId, (porMedio.get(g.medioId) ?? 0) - g.total));
   return {
     total: delDia.reduce((s, v) => s + v.total, 0),
     porMedio: medios

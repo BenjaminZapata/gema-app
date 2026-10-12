@@ -1,6 +1,7 @@
-import { Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
+import { Alert, Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 import React from "react";
 import { formatearPesos } from "@/lib/ventas/calculos";
+import { useEstadoCaja } from "@/hooks/useEstadoCaja";
 import type { CarritoVenta } from "@/hooks/useCarritoVenta";
 import type { PaymentMethodsTypes, ProductTypes } from "@/types/CommonTypes";
 import { BuscadorPorNombre } from "./BuscadorPorNombre";
@@ -16,6 +17,9 @@ interface FormularioVentaProps {
 }
 
 export const FormularioVenta = ({ carrito, productos, medios }: FormularioVentaProps) => {
+  const { estado: caja } = useEstadoCaja();
+  const efectivo = new Set(medios.filter((m) => m.esEfectivo).map((m) => Number(m.id)));
+  const efectivoSinCaja = caja !== null && caja.caja === null && carrito.pagos.some((p) => p.medioId !== null && efectivo.has(p.medioId));
   const stockDe = (id: string) => productos.find((p) => p.id === id)?.stock ?? 0;
   const { filas, total } = carrito.calculo;
 
@@ -61,6 +65,7 @@ export const FormularioVenta = ({ carrito, productos, medios }: FormularioVentaP
         <BuscadorPorNombre productos={productos} onElegir={carrito.agregar} />
       </Box>
       <Box flex={1} display="flex" flexDirection="column" gap={2} minWidth={300}>
+        {efectivoSinCaja && <Alert severity="warning">Recordatorio: No has registrado el fondo inicial de caja de hoy</Alert>}
         <Typography variant="h5">Total: {formatearPesos(total)}</Typography>
         {total > 0 && <SeccionPagos pagos={carrito.pagos} onChange={carrito.setPagos} total={total} medios={medios} />}
         <SeccionFactura valor={carrito.factura} onChange={carrito.setFactura} />

@@ -3,10 +3,12 @@ import { Box, Divider, Drawer, FormControl, IconButton, InputLabel, MenuItem, Se
 import React from "react";
 import { BarChartComponent } from "@/components/commons/BarChartComponent";
 import { formatearPesos } from "@/lib/ventas/calculos";
+import type { EstadoCaja } from "@/types/caja";
 
 interface PanelResumenProps {
   abierto: boolean;
   onClose: () => void;
+  caja: EstadoCaja | null;
   resumenHoy: { total: number; porMedio: { id: number; nombre: string; total: number }[] };
   monthsToShow: number;
   setMonthsToShow: (n: number) => void;
@@ -19,6 +21,7 @@ interface PanelResumenProps {
 export const PanelResumen = ({
   abierto,
   onClose,
+  caja,
   resumenHoy,
   monthsToShow,
   setMonthsToShow,
@@ -44,6 +47,19 @@ export const PanelResumen = ({
             {m.nombre}: {formatearPesos(m.total)}
           </Typography>
         ))
+      )}
+    </Box>
+    <Typography variant="subtitle1" fontWeight={600}>
+      Caja
+    </Typography>
+    <Box ml={2} mb={2}>
+      <Typography color="text.secondary" fontWeight={500}>
+        {caja?.esperado !== null && caja?.esperado !== undefined ? `Efectivo esperado: ${formatearPesos(caja.esperado)}` : "Caja cerrada"}
+      </Typography>
+      {caja && caja.pendientes.cantidad > 0 && (
+        <Typography color="warning.main" fontWeight={500}>
+          Pendiente de conciliación: {formatearPesos(caja.pendientes.monto)}
+        </Typography>
       )}
     </Box>
     <Box display="flex" justifyContent="space-between" alignItems="center" gap={2} flexWrap="wrap" mb={2}>

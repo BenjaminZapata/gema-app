@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useAppDispatch } from "@/hooks/reduxHooks";
 import { AVISO_NOTA_CREDITO } from "@/lib/ventas/facturacion";
 import { anularVenta } from "@/redux/slices/salesSlice";
+import { avisarCambioCaja } from "@/hooks/useEstadoCaja";
 import { getProducts } from "@/redux/slices/productsSlice";
 import type { SalesTypes } from "@/types/CommonTypes";
 
@@ -29,6 +30,7 @@ export const DialogoAnularVenta = ({ venta, abierto, onClose }: DialogoAnularVen
       setMotivo("");
       onClose();
       dispatch(getProducts());
+      avisarCambioCaja();
     }
   };
 

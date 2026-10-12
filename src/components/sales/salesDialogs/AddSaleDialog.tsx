@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from "@/hooks/reduxHooks";
 import { useCarritoVenta } from "@/hooks/useCarritoVenta";
 import { formatearPesos } from "@/lib/ventas/calculos";
 import { addSale } from "@/redux/slices/salesSlice";
+import { avisarCambioCaja } from "@/hooks/useEstadoCaja";
 import { getProducts } from "@/redux/slices/productsSlice";
 import type { PaymentMethodsTypes } from "@/types/CommonTypes";
 import { FormularioVenta } from "./FormularioVenta";
@@ -26,6 +27,7 @@ export const AddSaleDialog = ({ paymentMethods }: { paymentMethods: PaymentMetho
       setAbierto(false);
       setVentaRegistrada(resultado.payload.id);
       dispatch(getProducts());
+      avisarCambioCaja();
     }
   };
 

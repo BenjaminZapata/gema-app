@@ -5,6 +5,7 @@ import { claveMes, resumenDelDia, totalesPorMesYMedio } from "@/lib/ventas/resum
 import { formatearPesos } from "@/lib/ventas/calculos";
 import { status } from "@/utils/Utils";
 import { useAppDispatch, useAppSelector } from "../reduxHooks";
+import { useEstadoCaja } from "../useEstadoCaja";
 
 /**
  * Datos de la página de ventas: carga inicial, resumen del día y gráfico por medio de pago.
@@ -12,6 +13,7 @@ import { useAppDispatch, useAppSelector } from "../reduxHooks";
  */
 export const useSalesPage = () => {
   const dispatch = useAppDispatch();
+  const { estado: estadoCaja, color: colorCaja } = useEstadoCaja();
   const [monthsToShow, setMonthsToShow] = useState(3);
   // El resumen arranca siempre cerrado: la pantalla está junto al mostrador.
   const [resumenAbierto, setResumenAbierto] = useState(false);
@@ -34,7 +36,10 @@ export const useSalesPage = () => {
     if (!cargado && terminado(statusSales) && terminado(statusProducts) && terminado(statusPaymentMethods)) setCargado(true);
   }, [cargado, statusSales, statusProducts, statusPaymentMethods]);
 
-  const resumenHoy = useMemo(() => resumenDelDia(sales, paymentMethods), [sales, paymentMethods]);
+  const resumenHoy = useMemo(
+    () => resumenDelDia(sales, paymentMethods, new Date(), estadoCaja?.gastosHoyPorMedio ?? []),
+    [sales, paymentMethods, estadoCaja]
+  );
 
   const { barChartData, barChartSeries, barChartMonthTotals } = useMemo(() => {
     const hoy = new Date();
@@ -73,6 +78,8 @@ export const useSalesPage = () => {
     resumenAbierto,
     setResumenAbierto,
     resumenHoy,
+    estadoCaja,
+    colorCaja,
     barChartData,
     barChartSeries,
     barChartMonthTotals,

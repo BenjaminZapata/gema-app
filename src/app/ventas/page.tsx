@@ -5,6 +5,7 @@ import { Box, Button } from "@mui/material";
 import { Visibility, VisibilityOff } from "@mui/icons-material";
 import { ChipSalesList } from "@/components/sales/ChipSalesList";
 import { PanelResumen } from "@/components/sales/PanelResumen";
+import { RecuadroCaja } from "@/components/caja/RecuadroCaja";
 import { PageSpinner } from "@/components/commons/PageSpinner";
 import { SalesDetailsList } from "@/components/sales/SalesDetailsList";
 import { useSalesPage } from "@/hooks/pages/useSalesPage";
@@ -18,6 +19,8 @@ export default function SalesPage() {
     resumenAbierto,
     setResumenAbierto,
     resumenHoy,
+    estadoCaja,
+    colorCaja,
     barChartData,
     barChartSeries,
     barChartMonthTotals,
@@ -37,6 +40,7 @@ export default function SalesPage() {
         >
           Resumen
         </Button>
+        <RecuadroCaja estado={estadoCaja} color={colorCaja} />
         <ChipSalesList paymentMethods={paymentMethods} />
       </Box>
       <SalesDetailsList paymentMethods={paymentMethods} sales={sales} statusSales={statusSales} />
@@ -44,6 +48,7 @@ export default function SalesPage() {
         abierto={resumenAbierto}
         onClose={() => setResumenAbierto(false)}
         resumenHoy={resumenHoy}
+        caja={estadoCaja}
         monthsToShow={monthsToShow}
         setMonthsToShow={setMonthsToShow}
         barChartData={barChartData}

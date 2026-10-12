@@ -37,6 +37,7 @@ export interface PaymentMethodsTypes {
   id: string;
   nombre: string;
   observaciones: string;
+  esEfectivo?: boolean;
 }
 
 export interface UsuarioRefTypes {
