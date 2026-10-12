@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { desglosePorDia, esperadoDeCaja, estadoDeCaja, horaArgentina, textoPendientes, validarCierre, validarHora } from "./calculos";
+import { desglosePorDia, esperadoDeCaja, estadoDeCaja, horaArgentina, textoCobros, textoPendientes, validarCierre, validarHora } from "./calculos";
 
 describe("esperadoDeCaja", () => {
   it("fondo + ventas en efectivo + ingresos − retiros − gastos", () => {
@@ -46,6 +46,13 @@ describe("estadoDeCaja", () => {
   it("sin caja: amarillo con pendientes, gris sin pendientes", () => {
     expect(estadoDeCaja({ ...base, abierta: false, abiertaEn: null, pendientes: 2 })).toBe("AMARILLO");
     expect(estadoDeCaja({ ...base, abierta: false, abiertaEn: null })).toBe("SIN_CAJA");
+  });
+});
+
+describe("textoCobros", () => {
+  it("lista los cobros de cuenta corriente con cliente y monto", () => {
+    expect(textoCobros([])).toBe("Ninguno");
+    expect(textoCobros([{ cliente: "Ana", monto: 5000 }, { cliente: "Beto", monto: 300 }])).toBe("Ana $ 5.000 · Beto $ 300");
   });
 });
 

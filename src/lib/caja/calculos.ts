@@ -1,5 +1,6 @@
 // Cálculos de caja sin dependencias de la base: los usan el servidor y el recuadro de Ventas.
 import { diaArgentina } from "@/lib/ventas/facturacion";
+import { formatearPesos } from "@/lib/ventas/calculos";
 
 export function esperadoDeCaja(s: { fondoInicial: number; pagosEfectivo: number; ingresos: number; retiros: number; gastosEfectivo: number }) {
   return s.fondoInicial + s.pagosEfectivo + s.ingresos - s.retiros - s.gastosEfectivo;
@@ -58,4 +59,9 @@ export function validarHora(texto: string): boolean {
 
 export function textoPendientes(cantidad: number): string {
   return cantidad === 1 ? "1 venta en efectivo sin abrir caja" : `${cantidad} ventas en efectivo sin abrir caja`;
+}
+
+// Cobros de cuenta corriente en efectivo que suman al esperado de la caja.
+export function textoCobros(cobros: { cliente: string; monto: number }[]): string {
+  return cobros.length === 0 ? "Ninguno" : cobros.map((c) => `${c.cliente} ${formatearPesos(c.monto)}`).join(" · ");
 }

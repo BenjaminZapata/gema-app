@@ -58,3 +58,13 @@ export function validarAjuste(saldo: number, monto: number, observacion: string)
   if (saldo + monto < 0) return "El saldo no puede quedar negativo";
   return null;
 }
+
+// Sin el medio marcado no hay forma de vender a cuenta (crearlo de nuevo no lo marca).
+export function rechazoBorrarMedio(m: { esCuentaCorriente: boolean }): string | null {
+  return m.esCuentaCorriente ? "El medio Cuenta Corriente no se puede eliminar: lo usan las ventas a cuenta" : null;
+}
+
+// Para selectores donde fiar no tiene sentido (por ejemplo, el medio con que se pagó un gasto).
+export function mediosSinCuentaCorriente<T extends { esCuentaCorriente?: boolean }>(medios: T[]): T[] {
+  return medios.filter((m) => !m.esCuentaCorriente);
+}

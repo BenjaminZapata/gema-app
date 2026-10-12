@@ -4,7 +4,9 @@ import {
   esMoroso,
   MENSAJE_MOROSO,
   MENSAJE_SUSPENDIDO,
+  mediosSinCuentaCorriente,
   mensajeLimite,
+  rechazoBorrarMedio,
   nuevaDeudaDesde,
   validarAjuste,
   validarCobro,
@@ -83,5 +85,16 @@ describe("validaciones de cobro y ajuste", () => {
     expect(validarAjuste(1000, 0, "x")).toBe("El ajuste tiene que ser un entero distinto de 0");
     expect(validarAjuste(1000, 200, "  ")).toBe("La observación es obligatoria");
     expect(validarAjuste(1000, -1500, "x")).toBe("El saldo no puede quedar negativo");
+  });
+});
+
+describe("medio Cuenta Corriente", () => {
+  it("no se puede borrar", () => {
+    expect(rechazoBorrarMedio({ esCuentaCorriente: true })).toBe("El medio Cuenta Corriente no se puede eliminar: lo usan las ventas a cuenta");
+    expect(rechazoBorrarMedio({ esCuentaCorriente: false })).toBeNull();
+  });
+  it("no se ofrece donde no corresponde (gastos)", () => {
+    const medios = [{ id: 1, esCuentaCorriente: false }, { id: 2, esCuentaCorriente: true }, { id: 3 }];
+    expect(mediosSinCuentaCorriente(medios).map((m) => m.id)).toEqual([1, 3]);
   });
 });

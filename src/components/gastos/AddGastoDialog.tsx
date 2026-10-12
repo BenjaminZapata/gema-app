@@ -19,7 +19,8 @@ import {
 import { toast } from "sonner";
 import { ZodError } from "zod";
 import { gastoSchema, TipoGastoEnum } from "@/types/gastosSchemas";
-import { usePermiso } from "@/hooks/useSesion";
+import { usePermiso } from "@/hooks/useSesion";
+import { mediosSinCuentaCorriente } from "@/lib/clientes/reglas";
 
 type PaymentMethod = {
   id: number;
@@ -79,7 +80,7 @@ export const AddGastoDialog = ({
           throw new Error("No se pudieron cargar los métodos de pago");
         }
         const data = await response.json();
-        setPaymentMethods(Array.isArray(data) ? data : []);
+        setPaymentMethods(Array.isArray(data) ? mediosSinCuentaCorriente(data) : []);
         if (Array.isArray(data) && data.length > 0) {
           setSelectedPaymentMethod(String(data[0].id));
         }

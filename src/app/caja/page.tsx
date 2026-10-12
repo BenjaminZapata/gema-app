@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
 import { formatearPesos } from "@/lib/ventas/calculos";
+import { textoCobros } from "@/lib/caja/calculos";
 import type { CajaResumen, DetalleCaja } from "@/types/caja";
 
 const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleString("es-AR", { hourCycle: "h23", dateStyle: "short", timeStyle: "short" }) : "—");
@@ -61,6 +62,8 @@ function Detalle({ id, onClose }: { id: number; onClose: () => void }) {
             </Typography>
             <Typography variant="h6">Gastos que descontaron</Typography>
             <Typography color="text.secondary">{d.gastos.length === 0 ? "Ninguno" : d.gastos.map((g) => `${g.nombre} ${formatearPesos(g.total)}`).join(" · ")}</Typography>
+            <Typography variant="h6">Cobros de cuenta corriente ({d.cobros.length})</Typography>
+            <Typography color="text.secondary">{textoCobros(d.cobros)}</Typography>
           </>
         )}
       </DialogContent>

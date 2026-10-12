@@ -3,6 +3,7 @@ import { conPermiso } from "@/lib/auth/conPermiso";
 import { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "../../../lib/prisma";
 import { responderErrorInterno } from "@/lib/errores";
+import { rechazoBorrarMedio } from "@/lib/clientes/reglas";
 
 async function handler(
   req: NextApiRequest,
@@ -12,7 +13,10 @@ async function handler(
 
   try {
     switch (req.method) {
-      case "DELETE":
+      case "DELETE": {
+        const medio = await prisma.mediosdepago.findUnique({ where: { id }, select: { esCuentaCorriente: true } });
+        const rechazo = medio ? rechazoBorrarMedio(medio) : null;
+        if (rechazo) return res.status(409).json({ error: rechazo });
         const deletedPaymentMethod = await prisma.mediosdepago.delete({
           where: { id },
         });
@@ -20,6 +24,7 @@ async function handler(
           .status(200)
           .json({ message: "Metodo de pago eliminada con exito", deletedPaymentMethod });
         break;
+      }
     }
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
