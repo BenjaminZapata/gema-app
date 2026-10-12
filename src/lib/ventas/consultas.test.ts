@@ -13,6 +13,7 @@ const ventaVieja: VentaConsultada = {
   facturaEmail: null,
   facturaCuitRazon: null,
   usuario: null,
+  cliente: null,
   anuladaPor: null,
   detalles: [
     { productocodigo: "10020101", cantidad: 2, preciounitario: 150, descuentoCentesimos: 0, subtotal: 300, producto: { nombre: "COPIA DOBLE FAZ", categoria: 4 } },
@@ -36,6 +37,7 @@ describe("aVentaLectura", () => {
       facturaEmail: null,
       facturaCuitRazon: null,
       usuario: null,
+  cliente: null,
       estadoFacturacion: "FACTURADA",
       detalles: [
         { productocodigo: "10020101", nombre: "COPIA DOBLE FAZ", categoria: 4, cantidad: 2, preciounitario: 150, descuentoCentesimos: 0, subtotal: 300 },

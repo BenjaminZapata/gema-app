@@ -9,6 +9,7 @@ import { CampoCodigo } from "./CampoCodigo";
 import { LineaVenta } from "./LineaVenta";
 import { SeccionFactura } from "./SeccionFactura";
 import { SeccionPagos } from "./SeccionPagos";
+import { SelectorCliente } from "@/components/clientes/SelectorCliente";
 
 interface FormularioVentaProps {
   carrito: CarritoVenta;
@@ -68,6 +69,7 @@ export const FormularioVenta = ({ carrito, productos, medios }: FormularioVentaP
         {efectivoSinCaja && <Alert severity="warning">Recordatorio: No has registrado el fondo inicial de caja de hoy</Alert>}
         <Typography variant="h5">Total: {formatearPesos(total)}</Typography>
         {total > 0 && <SeccionPagos pagos={carrito.pagos} onChange={carrito.setPagos} total={total} medios={medios} />}
+        {carrito.hayPagoACuenta && <SelectorCliente cliente={carrito.cliente} onChange={carrito.setCliente} error={carrito.errorCuenta} />}
         <SeccionFactura valor={carrito.factura} onChange={carrito.setFactura} />
         {(carrito.calculo.hayDescuentoInvalido || carrito.errorPagos || carrito.errorFactura) && filas.length > 0 && (
           <Typography fontSize={13} color="error.main">

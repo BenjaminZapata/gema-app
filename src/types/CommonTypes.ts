@@ -38,6 +38,7 @@ export interface PaymentMethodsTypes {
   nombre: string;
   observaciones: string;
   esEfectivo?: boolean;
+  esCuentaCorriente?: boolean;
 }
 
 export interface UsuarioRefTypes {

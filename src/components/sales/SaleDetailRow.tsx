@@ -106,6 +106,11 @@ export const SaleDetailRow = ({ expanded, handleChange, index, isFirstSaleOfMont
                 {formatearPesos(sale.total)}
               </Typography>
               <Typography fontSize="13px">{textoPagos}</Typography>
+              {sale.cliente && (
+                <Typography fontSize="12px" color="text.secondary">
+                  Cuenta corriente: {sale.cliente.nombre}
+                </Typography>
+              )}
             </Box>
           </Box>
         </TableCell>

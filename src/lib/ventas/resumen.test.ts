@@ -15,6 +15,7 @@ const venta = (v: Partial<VentaLectura>): VentaLectura => ({
   facturaEmail: null,
   facturaCuitRazon: null,
   usuario: null,
+  cliente: null,
   estadoFacturacion: "PENDIENTE",
   detalles: [],
   pagos: [{ id: 1, monto: 1000, facturado: false, medio: { id: 1, nombre: "EFECTIVO" } }],

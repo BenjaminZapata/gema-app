@@ -15,6 +15,7 @@ export const SELECT_VENTA = {
   facturaEmail: true,
   facturaCuitRazon: true,
   usuario: { select: { id: true, nombre: true } },
+  cliente: { select: { id: true, nombre: true } },
   anuladaPor: { select: { id: true, nombre: true } },
   detalles: {
     select: {
@@ -49,6 +50,7 @@ export function aVentaLectura(v: VentaConsultada): VentaLectura {
     facturaEmail: v.facturaEmail,
     facturaCuitRazon: v.facturaCuitRazon,
     usuario: v.usuario,
+    cliente: v.cliente,
     estadoFacturacion: estadoFacturacion(v.pagos),
     detalles: v.detalles.map((d) => ({
       productocodigo: d.productocodigo,

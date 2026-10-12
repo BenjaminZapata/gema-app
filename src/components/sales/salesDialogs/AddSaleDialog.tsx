@@ -16,7 +16,7 @@ export const AddSaleDialog = ({ paymentMethods }: { paymentMethods: PaymentMetho
   const [abierto, setAbierto] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [ventaRegistrada, setVentaRegistrada] = useState<number | null>(null);
-  const carrito = useCarritoVenta(products);
+  const carrito = useCarritoVenta(products, paymentMethods);
 
   const confirmar = async () => {
     setEnviando(true);

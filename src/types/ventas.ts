@@ -37,6 +37,8 @@ export interface VentaLectura {
   facturaEmail: string | null;
   facturaCuitRazon: string | null;
   usuario: RefUsuario | null;
+  // Cliente al que se le fió (venta a cuenta corriente).
+  cliente: { id: number; nombre: string } | null;
   estadoFacturacion: EstadoFacturacion;
   detalles: DetalleVentaLectura[];
   pagos: PagoVentaLectura[];
