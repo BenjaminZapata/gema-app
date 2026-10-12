@@ -28,6 +28,25 @@ const medios = [
 ];
 
 describe("resumenDelDia", () => {
+  it("lo fiado no es ingreso: el medio Cuenta Corriente no suma al total ni al desglose", () => {
+    const hoy = new Date("2026-10-11T18:00:00.000Z");
+    const conCuenta = [...medios, { id: "3", nombre: "CUENTA CORRIENTE", esCuentaCorriente: true }];
+    const mixta = venta({
+      id: 2,
+      total: 3000,
+      pagos: [
+        { id: 2, monto: 1000, facturado: false, medio: { id: 1, nombre: "EFECTIVO" } },
+        { id: 3, monto: 2000, facturado: false, medio: { id: 3, nombre: "CUENTA CORRIENTE" } },
+      ],
+    });
+    const r = resumenDelDia([mixta], conCuenta, hoy, [], [{ medioId: 2, total: 500 }]);
+    expect(r.total).toBe(1000);
+    expect(r.porMedio).toEqual([
+      { id: 1, nombre: "EFECTIVO", total: 1000 },
+      { id: 2, nombre: "POSNET", total: 500 },
+    ]);
+  });
+
   it("suma los cobros de cuenta corriente del día a su medio", () => {
     const hoy = new Date("2026-10-11T18:00:00.000Z");
     const r = resumenDelDia([venta({ id: 1 })], medios, hoy, [], [{ medioId: 2, total: 400 }]);

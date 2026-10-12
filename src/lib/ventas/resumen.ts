@@ -10,20 +10,28 @@ const mismoDia = (a: Date, b: Date) =>
 
 export function resumenDelDia(
   ventas: VentaLectura[],
-  medios: { id: string | number; nombre: string }[],
+  medios: { id: string | number; nombre: string; esCuentaCorriente?: boolean }[],
   hoy = new Date(),
   gastosPorMedio: { medioId: number; total: number }[] = [],
   cobrosPorMedio: { medioId: number; total: number }[] = []
 ) {
   const delDia = ventasActivas(ventas).filter((v) => mismoDia(new Date(v.fecha), hoy));
+  // Lo fiado no es plata que entró: el renglón de cuenta corriente no suma al total ni al desglose.
+  const cuenta = new Set(medios.filter((m) => m.esCuentaCorriente).map((m) => Number(m.id)));
   const porMedio = new Map<number, number>();
-  delDia.forEach((v) => v.pagos.forEach((p) => porMedio.set(p.medio.id, (porMedio.get(p.medio.id) ?? 0) + p.monto)));
+  let fiado = 0;
+  delDia.forEach((v) =>
+    v.pagos.forEach((p) => {
+      if (cuenta.has(p.medio.id)) fiado += p.monto;
+      else porMedio.set(p.medio.id, (porMedio.get(p.medio.id) ?? 0) + p.monto);
+    })
+  );
   // Gastos del día que afectan caja: restan del balance de su medio de pago (efectivo o digital).
   gastosPorMedio.forEach((g) => porMedio.set(g.medioId, (porMedio.get(g.medioId) ?? 0) - g.total));
   // Cobros de cuenta corriente del día: suman al balance de su medio.
   cobrosPorMedio.forEach((c) => porMedio.set(c.medioId, (porMedio.get(c.medioId) ?? 0) + c.total));
   return {
-    total: delDia.reduce((s, v) => s + v.total, 0),
+    total: delDia.reduce((s, v) => s + v.total, 0) - fiado,
     porMedio: medios
       .filter((m) => porMedio.has(Number(m.id)))
       .map((m) => ({ id: Number(m.id), nombre: m.nombre, total: porMedio.get(Number(m.id)) ?? 0 })),
