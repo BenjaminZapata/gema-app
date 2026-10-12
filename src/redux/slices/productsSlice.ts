@@ -11,6 +11,8 @@ import {
 import { localURL, status } from "@/utils/Utils";
 import { StatusTypes } from "@/utils/Commons";
 import { cleanObjectNullValues } from "@/utils/Functions";
+import { mensajeDeError } from "@/lib/mensajeDeError";
+import type { AjusteStockDatos, CrearProductoDatos, IngresoStockDatos } from "@/types/productosSchemas";
 
 interface productsSliceType {
   categories: Array<CategoryTypes>;
@@ -75,32 +77,76 @@ export const getCategories = createAsyncThunk(
 
 //* Productos
 
-export const addProduct = createAsyncThunk(
+export const addProduct = createAsyncThunk<ProductTypes, CrearProductoDatos, { rejectValue: string }>(
   "products/addProducts",
-  async (data: ProductTypes) => {
+  async (datos, { rejectWithValue }) => {
     try {
-      const res = await axios.post(
-        `${localURL}/api/products`,
-        cleanObjectNullValues(data)
-      );
+      const res = await axios.post(`${localURL}/api/products`, datos);
       toast.success("Se ha agregado el producto");
-      return res;
-    } catch (err) {
-      console.error(err);
-      toast.error("ERROR: No se pudo añadir el producto");
+      return res.data;
+    } catch (e) {
+      const mensaje = mensajeDeError(e, "ERROR: No se pudo añadir el producto");
+      toast.error(mensaje);
+      return rejectWithValue(mensaje);
     }
   }
 );
 
-export const deleteProduct = createAsyncThunk(
+// Da de baja (el producto conserva su historial y se puede reactivar).
+export const deleteProduct = createAsyncThunk<ProductTypes, string, { rejectValue: string }>(
   "products/deleteProducts",
-  async (id: string) => {
+  async (id, { rejectWithValue }) => {
     try {
       const res = await axios.delete(`${localURL}/api/products/${id}`);
-      toast.success("Se ha eliminado el producto");
+      toast.success("Se dio de baja el producto");
       return res.data;
-    } catch {
-      toast.error("ERROR: No se pudo eliminar el producto");
+    } catch (e) {
+      const mensaje = mensajeDeError(e, "ERROR: No se pudo dar de baja el producto");
+      toast.error(mensaje);
+      return rejectWithValue(mensaje);
+    }
+  }
+);
+
+export const reactivarProducto = createAsyncThunk<ProductTypes, string, { rejectValue: string }>(
+  "products/reactivar",
+  async (id, { rejectWithValue }) => {
+    try {
+      const res = await axios.post(`${localURL}/api/products/${id}/reactivar`);
+      toast.success("Producto reactivado");
+      return res.data;
+    } catch (e) {
+      const mensaje = mensajeDeError(e, "ERROR: No se pudo reactivar el producto");
+      toast.error(mensaje);
+      return rejectWithValue(mensaje);
+    }
+  }
+);
+
+export const ajustarStock = createAsyncThunk<ProductTypes, { id: string; datos: AjusteStockDatos }, { rejectValue: string }>(
+  "products/ajustarStock",
+  async ({ id, datos }, { rejectWithValue }) => {
+    try {
+      const res = await axios.post(`${localURL}/api/products/${id}/ajuste`, datos);
+      return res.data;
+    } catch (e) {
+      const mensaje = mensajeDeError(e, "ERROR: No se pudo ajustar el stock");
+      toast.error(mensaje);
+      return rejectWithValue(mensaje);
+    }
+  }
+);
+
+export const ingresarStock = createAsyncThunk<ProductTypes, { id: string; datos: IngresoStockDatos }, { rejectValue: string }>(
+  "products/ingresarStock",
+  async ({ id, datos }, { rejectWithValue }) => {
+    try {
+      const res = await axios.post(`${localURL}/api/products/${id}/ingreso`, datos);
+      return res.data;
+    } catch (e) {
+      const mensaje = mensajeDeError(e, "ERROR: No se pudo ingresar el stock");
+      toast.error(mensaje);
+      return rejectWithValue(mensaje);
     }
   }
 );
@@ -202,6 +248,12 @@ const productsSlice = createSlice({
       state.statusProducts = status.succeded;
       state.products = payload;
     });
+    // ajustarStock / ingresarStock: se reemplaza el producto por la versión del servidor
+    const reemplazarProducto = (state: typeof initialState, producto: ProductTypes) => {
+      state.products = state.products.map((p) => (p.id === producto.id ? producto : p));
+    };
+    builder.addCase(ajustarStock.fulfilled, (state, { payload }) => reemplazarProducto(state, payload));
+    builder.addCase(ingresarStock.fulfilled, (state, { payload }) => reemplazarProducto(state, payload));
     // addSuppliers
     builder.addCase(addSupplier.pending, (state) => {
       state.statusSuppliers = status.pending;

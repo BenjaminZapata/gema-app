@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { PaymentMethodsTypes, SalesTypes } from "@/types/CommonTypes";
 import type { CrearVentaDatos, ModificarVentaDatos } from "@/types/ventasSchemas";
 import { localURL, status } from "@/utils/Utils";
+import { mensajeDeError } from "@/lib/mensajeDeError";
 import { StatusTypes } from "@/utils/Commons";
 
 interface salesSliceTypes {
@@ -68,9 +69,6 @@ export const getPaymentMethods = createAsyncThunk(
 );
 
 //* ventas
-const mensajeDeError = (e: unknown, porDefecto: string): string =>
-  axios.isAxiosError(e) && typeof e.response?.data?.error === "string" ? e.response.data.error : porDefecto;
-
 export const addSale = createAsyncThunk<SalesTypes, CrearVentaDatos, { rejectValue: string }>(
   "sales/addSale",
   async (datos, { rejectWithValue }) => {

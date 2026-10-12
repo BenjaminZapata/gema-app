@@ -20,6 +20,7 @@ import { CreateProductFormData, createProductSchema } from "@/types/validationSc
 import { addProduct, getProducts } from "@/redux/slices/productsSlice";
 import { CustomInput } from "@/components/commons/CustomInput";
 import { useAppDispatch, useAppSelector } from "@/hooks/reduxHooks";
+import type { CrearProductoDatos } from "@/types/productosSchemas";
 
 // Helper para inicializar el formulario para un nuevo producto
 const getInitialFormValues = (): Record<
@@ -110,10 +111,12 @@ export const AddProductDialog = () => {
         formData
       ) as CreateProductFormData;
 
-      await dispatch(addProduct(validatedData));
-      await dispatch(getProducts());
-      toast.success(`Producto agregado correctamente`);
-      handleClose();
+      const resultado = await dispatch(addProduct(validatedData as unknown as CrearProductoDatos));
+      // Si el servidor rechazó (por ejemplo, código repetido), el formulario queda abierto.
+      if (addProduct.fulfilled.match(resultado)) {
+        await dispatch(getProducts());
+        handleClose();
+      }
     } catch (err: any) {
       if (err instanceof ZodError) {
         const newErrors: Record<string, string | undefined> = {};
