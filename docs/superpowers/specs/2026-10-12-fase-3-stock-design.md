@@ -102,7 +102,7 @@ Todas las escrituras de productos y stock pasan por acá, en transacciones. Erro
 - `ingresarStock(id, { cantidad, preciocompra?, precioventa? }, usuarioId)`: `cantidad` entero > 0; suma con `increment`, registra `INGRESO`, y si cambian costo o precio registra la actividad de esos campos. Devuelve el producto. Producto dado de baja → 409 con "reactivalo primero".
 - `darDeBaja(id, usuarioId)` / `reactivar(id, usuarioId)`: cambian `activo` y registran actividad. Ya estaba en ese estado → 409.
 - `listarMovimientos(productoId)`: del más nuevo al más viejo, con nombre de usuario.
-- `listarActividad({ usuarioId?, productoId?, desde?, hasta? })`: mezcla las filas de `actividad` con los movimientos de tipo `INGRESO`, `RECUENTO`, `ROTURA_PERDIDA` y `CORRECCION` del mismo filtro, ordenados por fecha descendente, con un tope de 500 resultados.
+- `listarActividad({ usuarioId?, productoId?, desde?, hasta? })`: mezcla las filas de `actividad` con los movimientos de tipo `INGRESO`, `RECUENTO`, `ROTURA_PERDIDA` y `CORRECCION` del mismo filtro, ordenados por fecha descendente, con un tope de 200 resultados (los 200 más recientes del filtro).
 - `registrarMovimiento(tx, datos)`: helper que usan también las ventas.
 
 ### 5.1 Enganche con ventas (Fase 2)
@@ -156,6 +156,7 @@ Validación con Zod en `src/types/productosSchemas.ts`. Los errores 4xx devuelve
 
 - Ítem en el menú "Actividad" (solo el dueño; el middleware redirige a los demás a `/ventas`).
 - Filtros: usuario, producto (texto, por código o nombre) y rango de fechas (por defecto los últimos 7 días).
+- Muestra como máximo los 200 registros más recientes del filtro, paginados de a 15 filas por página. Si hay más de 200, avisa "Se muestran los 200 más recientes: acotá el filtro para ver los anteriores".
 - Cada fila: fecha y hora, usuario, producto, y el cambio:
   - Modificación: `Juan · Precio de venta ~~$ 5.000~~ $ 6.000`, con el valor anterior tachado en rojo y el nuevo en verde, ambos en `font-weight: 500`.
   - Alta, baja, reactivación: el texto de la acción.
