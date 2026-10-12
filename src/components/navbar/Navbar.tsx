@@ -9,6 +9,7 @@ import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
 import GroupIcon from "@mui/icons-material/Group";
 import HomeIcon from "@mui/icons-material/Home";
 import KeyIcon from "@mui/icons-material/Key";
+import MoveToInboxIcon from "@mui/icons-material/MoveToInbox";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import SwitchAccountIcon from "@mui/icons-material/SwitchAccount";
@@ -19,6 +20,7 @@ import { DialogoCambiarClave } from "@/components/auth/DialogoCambiarClave";
 const menuOptions: Array<{ name: string; link: string; icon: React.ReactNode; permiso?: Accion }> = [
   { name: "Inicio", link: "/", icon: <HomeIcon sx={{ width: "32px" }} />, permiso: "panel.ver" },
   { name: "Productos", link: "/productos", icon: <FormatListBulletedIcon sx={{ width: "32px" }} /> },
+  { name: "Ingreso de stock", link: "/ingreso", icon: <MoveToInboxIcon sx={{ width: "32px" }} />, permiso: "stock.ingresar" },
   { name: "Ventas", link: "/ventas", icon: <ShoppingCartIcon sx={{ width: "32px" }} /> },
   { name: "Facturación", link: "/facturacion", icon: <ReceiptLongIcon sx={{ width: "32px" }} />, permiso: "ventas.facturar" },
   { name: "Gastos", link: "/gastos", icon: <AttachMoneyIcon sx={{ width: "32px" }} /> },
