@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Box,
@@ -135,10 +136,14 @@ export default function GastosPage() {
 
     try {
       const response = await fetch(`/api/gastos/${deleteGastoId}`, { method: "DELETE" });
-      if (!response.ok) throw new Error("No se pudo eliminar el gasto");
+      if (!response.ok) {
+        // Por ejemplo, "Ese gasto ya está en una caja cerrada".
+        const datos = await response.json().catch(() => null);
+        throw new Error(datos?.error ?? "No se pudo eliminar el gasto");
+      }
       setGastos((prev) => prev.filter((g) => g.id !== deleteGastoId));
     } catch (error) {
-      console.error(error);
+      toast.error(error instanceof Error ? error.message : "No se pudo eliminar el gasto");
     } finally {
       closeDeleteDialog();
     }
