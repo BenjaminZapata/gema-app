@@ -23,7 +23,7 @@ export const SELECT_VENTA = {
       preciounitario: true,
       descuentoCentesimos: true,
       subtotal: true,
-      producto: { select: { nombre: true } },
+      producto: { select: { nombre: true, categoria: true } },
     },
     orderBy: { id: "asc" },
   },
@@ -53,6 +53,7 @@ export function aVentaLectura(v: VentaConsultada): VentaLectura {
     detalles: v.detalles.map((d) => ({
       productocodigo: d.productocodigo,
       nombre: d.producto.nombre,
+      categoria: d.producto.categoria,
       cantidad: d.cantidad,
       preciounitario: d.preciounitario,
       descuentoCentesimos: d.descuentoCentesimos,

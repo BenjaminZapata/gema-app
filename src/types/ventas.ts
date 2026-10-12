@@ -9,6 +9,8 @@ export interface RefUsuario {
 export interface DetalleVentaLectura {
   productocodigo: string;
   nombre: string;
+  // Id de la categoría del producto (los gráficos la usan aunque el producto esté dado de baja).
+  categoria: number;
   cantidad: number;
   preciounitario: number;
   descuentoCentesimos: number;

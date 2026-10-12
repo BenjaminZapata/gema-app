@@ -15,8 +15,8 @@ const ventaVieja: VentaConsultada = {
   usuario: null,
   anuladaPor: null,
   detalles: [
-    { productocodigo: "10020101", cantidad: 2, preciounitario: 150, descuentoCentesimos: 0, subtotal: 300, producto: { nombre: "COPIA DOBLE FAZ" } },
-    { productocodigo: "100101010", cantidad: 1, preciounitario: 100, descuentoCentesimos: 0, subtotal: 100, producto: { nombre: "COPIA SIMPLE" } },
+    { productocodigo: "10020101", cantidad: 2, preciounitario: 150, descuentoCentesimos: 0, subtotal: 300, producto: { nombre: "COPIA DOBLE FAZ", categoria: 4 } },
+    { productocodigo: "100101010", cantidad: 1, preciounitario: 100, descuentoCentesimos: 0, subtotal: 100, producto: { nombre: "COPIA SIMPLE", categoria: 4 } },
   ],
   pagos: [{ id: 1, monto: 400, facturado: true, medio: { id: 3, nombre: "POSNET" } }],
 };
@@ -38,8 +38,8 @@ describe("aVentaLectura", () => {
       usuario: null,
       estadoFacturacion: "FACTURADA",
       detalles: [
-        { productocodigo: "10020101", nombre: "COPIA DOBLE FAZ", cantidad: 2, preciounitario: 150, descuentoCentesimos: 0, subtotal: 300 },
-        { productocodigo: "100101010", nombre: "COPIA SIMPLE", cantidad: 1, preciounitario: 100, descuentoCentesimos: 0, subtotal: 100 },
+        { productocodigo: "10020101", nombre: "COPIA DOBLE FAZ", categoria: 4, cantidad: 2, preciounitario: 150, descuentoCentesimos: 0, subtotal: 300 },
+        { productocodigo: "100101010", nombre: "COPIA SIMPLE", categoria: 4, cantidad: 1, preciounitario: 100, descuentoCentesimos: 0, subtotal: 100 },
       ],
       pagos: [{ id: 1, monto: 400, facturado: true, medio: { id: 3, nombre: "POSNET" } }],
     });

@@ -58,7 +58,7 @@ export interface ProductFiltersStateTypes {
 }
 
 export interface PieChartDataTypes {
-  id: number;
+  id: number | string;
   label: string;
   value: number;
 }

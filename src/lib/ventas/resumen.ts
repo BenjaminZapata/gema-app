@@ -39,3 +39,30 @@ export function totalesPorMesYMedio(ventas: VentaLectura[]) {
   });
   return { porMes, porMesYMedio };
 }
+
+// Los gráficos salen de los detalles de cada venta (nombre y categoría incluidos), no de la lista de
+// productos activos: un producto dado de baja sigue sumando lo que vendió.
+export function totalesPorCategoria(ventas: VentaLectura[], categorias: { id: number; nombre: string }[]) {
+  const totales = new Map<number, number>();
+  ventasActivas(ventas).forEach((v) =>
+    v.detalles.forEach((d) => totales.set(d.categoria, (totales.get(d.categoria) ?? 0) + d.subtotal))
+  );
+  return [...totales].map(([id, value]) => ({ id, label: categorias.find((c) => c.id === id)?.nombre ?? String(id), value }));
+}
+
+export function totalesPorProducto(ventas: VentaLectura[]) {
+  const totales = new Map<string, { nombre: string; unidades: number; value: number }>();
+  ventasActivas(ventas).forEach((v) =>
+    v.detalles.forEach((d) => {
+      const t = totales.get(d.productocodigo) ?? { nombre: d.nombre, unidades: 0, value: 0 };
+      t.unidades += d.cantidad;
+      t.value += d.subtotal;
+      totales.set(d.productocodigo, t);
+    })
+  );
+  return [...totales].map(([id, t]) => ({
+    id,
+    label: `${t.nombre.length > 30 ? t.nombre.substring(0, 27) + "..." : t.nombre} (${t.unidades})`,
+    value: t.value,
+  }));
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { VentaLectura } from "@/types/ventas";
-import { claveMes, resumenDelDia, totalesPorMesYMedio } from "./resumen";
+import { claveMes, resumenDelDia, totalesPorCategoria, totalesPorMesYMedio, totalesPorProducto } from "./resumen";
 
 const venta = (v: Partial<VentaLectura>): VentaLectura => ({
   id: 1,
@@ -60,5 +60,37 @@ describe("totalesPorMesYMedio", () => {
     const clave = claveMes(new Date("2026-10-11T15:00:00.000Z"));
     expect(r.porMes[clave]).toBe(1000);
     expect(r.porMesYMedio[clave][1]).toBe(1000);
+  });
+});
+
+describe("gráficos por categoría y por producto", () => {
+  const detalle = (productocodigo: string, nombre: string, categoria: number, cantidad: number, subtotal: number) => ({
+    productocodigo,
+    nombre,
+    categoria,
+    cantidad,
+    preciounitario: subtotal / cantidad,
+    descuentoCentesimos: 0,
+    subtotal,
+  });
+  const ventas = [
+    // "DADO-DE-BAJA" ya no está en la lista de productos activos: sus ventas tienen que seguir contando.
+    venta({ id: 1, detalles: [detalle("A1", "Lápiz", 1, 2, 1600), detalle("DADO-DE-BAJA", "Goma vieja", 2, 1, 300)] }),
+    venta({ id: 2, detalles: [detalle("A1", "Lápiz", 1, 1, 800)] }),
+    venta({ id: 3, estado: "ANULADA", detalles: [detalle("A1", "Lápiz", 1, 5, 4000)] }),
+  ];
+
+  it("suma por categoría con el nombre de la categoría, sin anuladas", () => {
+    expect(totalesPorCategoria(ventas, [{ id: 1, nombre: "Lápices" }, { id: 2, nombre: "Gomas" }])).toEqual([
+      { id: 1, label: "Lápices", value: 2400 },
+      { id: 2, label: "Gomas", value: 300 },
+    ]);
+  });
+
+  it("suma por producto con unidades en la etiqueta, aunque esté dado de baja", () => {
+    expect(totalesPorProducto(ventas)).toEqual([
+      { id: "A1", label: "Lápiz (3)", value: 2400 },
+      { id: "DADO-DE-BAJA", label: "Goma vieja (1)", value: 300 },
+    ]);
   });
 });
