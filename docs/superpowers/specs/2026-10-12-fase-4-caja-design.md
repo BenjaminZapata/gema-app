@@ -55,7 +55,7 @@ En el diálogo de medios de pago se agrega una casilla "Es efectivo" al crear.
 |---|---|---|
 | `id` | `Int` PK | |
 | `abiertaEn` | `DATETIME(3)` | |
-| `abiertaPorId` | `Int`, FK `usuarios` | |
+| `abiertaPorId` | `Int` null, FK `usuarios` | solo es `NULL` en la caja histórica |
 | `fondoInicial` | `Int` | ≥ 0 |
 | `ajusteApertura` | `Int` | `fondoInicial − quedaParaManana` de la caja anterior (0 si no hay anterior) |
 | `abiertaUnica` | `Int` null, **único** | `1` mientras está abierta, `NULL` al cerrar. Garantiza una sola abierta (MySQL admite varios `NULL` en un índice único). |
@@ -90,8 +90,8 @@ En el diálogo de medios de pago se agrega una casilla "Es efectivo" al crear.
 - `abiertaEn` = fecha de la venta más vieja; `cerradaEn` = momento de la migración.
 - `fondoInicial`, `ajusteApertura`, `esperado`, `contado`, `diferencia` y `quedaParaManana` en 0.
 - `motivoDiferencia` = "Caja histórica: ventas anteriores al control de caja".
-- `abiertaPorId` y `cerradaPorId` = el primer dueño activo (el de menor id).
-- Si no hay ningún pago en efectivo o ningún dueño (base recién creada), no se crea.
+- `abiertaPorId` y `cerradaPorId` = `NULL` (la crea el sistema). Así no depende de que exista un usuario: en la PC del local la migración corre antes de que se cree el dueño.
+- Si no hay ningún pago en efectivo, no se crea.
 
 Como queda con `quedaParaManana = 0`, la primera apertura real propone fondo 0 y registra como ajuste el fondo que se cargue.
 
