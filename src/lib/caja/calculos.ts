@@ -22,6 +22,20 @@ export function validarCierre(d: {
   return { diferencia, retiro: d.contado - d.quedaParaManana };
 }
 
+// Sin el monto disponible en el mensaje: el diálogo se usa en el mostrador y los montos están en "Resumen".
+export function validarRetiro(monto: number, disponible: number): string | null {
+  return monto > disponible ? "No hay tanto efectivo en la caja: el retiro supera lo disponible (miralo en Resumen)" : null;
+}
+
+export const ETIQUETA_RESTA_CAJA = "Se resta de la caja diaria";
+export const MENSAJE_GASTO_SIN_CAJA = `No hay una caja abierta: abrila, o desmarcá "${ETIQUETA_RESTA_CAJA}" si se pagó con otro efectivo`;
+export const MENSAJE_GASTO_SUPERA_CAJA = `El gasto supera el efectivo disponible en la caja (miralo en Resumen). Si se pagó con otro efectivo, desmarcá "${ETIQUETA_RESTA_CAJA}"`;
+export const MENSAJE_DEVOLUCION_SIN_CAJA = "Para devolver el efectivo de esta venta tiene que haber una caja abierta";
+export const MENSAJE_DEVOLUCION_SUPERA_CAJA =
+  "No hay efectivo suficiente en la caja para devolver esta venta (miralo en Resumen). Registrá un ingreso de efectivo y volvé a intentar";
+export const MENSAJE_CAMBIO_SUPERA_CAJA =
+  "Ese cambio de pagos dejaría la caja en negativo: ese efectivo ya salió de la caja. Registrá un ingreso de efectivo y volvé a intentar";
+
 export type ColorCaja = "VERDE" | "AMARILLO" | "ROJO_CIERRE" | "ROJO_OTRO_DIA" | "SIN_CAJA";
 
 const FORMATO_HORA = new Intl.DateTimeFormat("en-GB", {

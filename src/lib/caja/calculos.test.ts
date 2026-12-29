@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { desglosePorDia, esperadoDeCaja, estadoDeCaja, horaArgentina, textoCobros, textoPendientes, validarCierre, validarHora } from "./calculos";
+import { desglosePorDia, esperadoDeCaja, estadoDeCaja, horaArgentina, textoCobros, textoPendientes, validarCierre, validarHora, validarRetiro } from "./calculos";
 
 describe("esperadoDeCaja", () => {
   it("fondo + ventas en efectivo + ingresos − retiros − gastos", () => {
@@ -27,6 +27,14 @@ describe("validarCierre", () => {
   });
   it("lo contado tiene que ser entero mayor o igual a 0", () => {
     expect(validarCierre({ esperado: 1000, contado: -5, quedaParaManana: 0 })).toEqual({ error: "El efectivo contado tiene que ser un número entero mayor o igual a 0" });
+  });
+});
+
+describe("validarRetiro", () => {
+  it("se puede retirar hasta lo disponible, ni un peso más", () => {
+    expect(validarRetiro(5000, 5000)).toBeNull();
+    expect(validarRetiro(5001, 5000)).toMatch(/supera lo disponible/);
+    expect(validarRetiro(1, -2000)).toMatch(/supera lo disponible/);
   });
 });
 

@@ -10,6 +10,7 @@ import {
   DialogTitle,
   FormControl,
   FormControlLabel,
+  FormHelperText,
   InputLabel,
   MenuItem,
   Select,
@@ -21,6 +22,7 @@ import { ZodError } from "zod";
 import { gastoSchema, TipoGastoEnum } from "@/types/gastosSchemas";
 import { usePermiso } from "@/hooks/useSesion";
 import { mediosSinCuentaCorriente } from "@/lib/clientes/reglas";
+import { ETIQUETA_RESTA_CAJA } from "@/lib/caja/calculos";
 
 type PaymentMethod = {
   id: number;
@@ -68,6 +70,7 @@ export const AddGastoDialog = ({
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [afectaCaja, setAfectaCaja] = useState(false);
+  const esEfectivo = !!paymentMethods.find((m) => String(m.id) === selectedPaymentMethod)?.esEfectivo;
   const puedeSueldos = usePermiso("gastos.sueldos");
 
   useEffect(() => {
@@ -250,10 +253,19 @@ export const AddGastoDialog = ({
             )}
           </Select>
         </FormControl>
-        <FormControlLabel
-          control={<Checkbox checked={afectaCaja} onChange={(e) => setAfectaCaja(e.target.checked)} />}
-          label="Descontar este gasto de la caja del día"
-        />
+        <FormControl>
+          <FormControlLabel
+            control={<Checkbox checked={afectaCaja} onChange={(e) => setAfectaCaja(e.target.checked)} />}
+            label={esEfectivo ? ETIQUETA_RESTA_CAJA : "Descontar este gasto del resumen del día"}
+          />
+          {esEfectivo && (
+            <FormHelperText>
+              {afectaCaja
+                ? "Se paga con efectivo de la caja: no puede superar lo disponible."
+                : "Se paga con efectivo que no es de la caja: el gasto queda registrado y la caja no cambia."}
+            </FormHelperText>
+          )}
+        </FormControl>
         <TextField
           id="observaciones"
           name="observaciones"

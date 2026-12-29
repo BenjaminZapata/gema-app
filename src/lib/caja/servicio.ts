@@ -5,7 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { esConflictoDeTransaccion, responderErrorInterno } from "@/lib/errores";
 import { diaArgentina } from "@/lib/ventas/facturacion";
 import type { CajaResumen, DetalleCaja, EstadoCaja, ResultadoCierre, Configuracion } from "@/types/caja";
-import { desglosePorDia, esperadoDeCaja, validarCierre, validarHora } from "./calculos";
+import { bloquearCajaAbierta, disponibleEnCaja, sumasDeCaja } from "./enganches";
+import { desglosePorDia, esperadoDeCaja, MENSAJE_GASTO_SIN_CAJA, MENSAJE_GASTO_SUPERA_CAJA, validarCierre, validarHora, validarRetiro } from "./calculos";
 
 export class ErrorDeCaja extends Error {
   constructor(public status: 400 | 404 | 409, mensaje: string) {
@@ -29,23 +30,6 @@ const COBROS_PENDIENTES = { tipo: "PAGO" as const, cajaId: null, medio: { esEfec
 const HORA_CIERRE_POR_DEFECTO = "20:30";
 const HORA_APERTURA_POR_DEFECTO = "07:00";
 const UMBRAL_BAJAS_POR_DEFECTO = 3;
-
-async function sumasDeCaja(tx: Tx, cajaId: number) {
-  const [pagos, movimientos, gastos, cobros] = await Promise.all([
-    tx.pagosventa.aggregate({ _sum: { monto: true }, where: { cajaId, venta: { estado: "ACTIVA" } } }),
-    tx.movimientoscaja.groupBy({ by: ["tipo"], _sum: { monto: true }, where: { cajaId } }),
-    tx.gastos.aggregate({ _sum: { total: true }, where: { cajaId } }),
-    // Los pagos de cuenta corriente se guardan con monto negativo (bajan la deuda): en caja suman.
-    tx.movimientoscliente.aggregate({ _sum: { monto: true }, where: { cajaId, tipo: "PAGO" } }),
-  ]);
-  const de = (tipo: string) => movimientos.find((m) => m.tipo === tipo)?._sum.monto ?? 0;
-  return {
-    pagosEfectivo: pagos._sum.monto ?? 0,
-    ingresos: de("INGRESO") - (cobros._sum.monto ?? 0),
-    retiros: de("RETIRO") + de("RETIRO_CIERRE") + de("DEVOLUCION"),
-    gastosEfectivo: gastos._sum.total ?? 0,
-  };
-}
 
 async function pendientes(tx: Tx) {
   const [pagos, gastos, devoluciones, cobros] = await Promise.all([
@@ -164,10 +148,23 @@ export async function abrirCaja(fondoInicial: number, usuarioId: number) {
 
 export async function registrarMovimientoCaja(m: { tipo: "INGRESO" | "RETIRO"; monto: number; motivo: string }, usuarioId: number) {
   return prisma.$transaction(async (tx) => {
-    const caja = await tx.cajas.findUnique({ where: { abiertaUnica: 1 }, select: { id: true } });
-    if (!caja) throw new ErrorDeCaja(409, "No hay una caja abierta");
-    return tx.movimientoscaja.create({ data: { cajaId: caja.id, tipo: m.tipo, monto: m.monto, motivo: m.motivo, usuarioId, fecha: new Date() } });
+    // Bloquea la caja abierta: dos retiros simultáneos no pueden sacar entre los dos más de lo que hay.
+    const cajaId = await bloquearCajaAbierta(tx);
+    if (cajaId === null) throw new ErrorDeCaja(409, "No hay una caja abierta");
+    if (m.tipo === "RETIRO") {
+      const error = validarRetiro(m.monto, await disponibleEnCaja(tx, cajaId));
+      if (error) throw new ErrorDeCaja(400, error);
+    }
+    return tx.movimientoscaja.create({ data: { cajaId, tipo: m.tipo, monto: m.monto, motivo: m.motivo, usuarioId, fecha: new Date() } });
   });
+}
+
+// Para un gasto en efectivo que se resta de la caja diaria: valida que alcance y devuelve la caja que lo paga.
+export async function asignarGastoACaja(tx: Tx, monto: number): Promise<number> {
+  const cajaId = await bloquearCajaAbierta(tx);
+  if (cajaId === null) throw new ErrorDeCaja(409, MENSAJE_GASTO_SIN_CAJA);
+  if (monto > (await disponibleEnCaja(tx, cajaId))) throw new ErrorDeCaja(400, MENSAJE_GASTO_SUPERA_CAJA);
+  return cajaId;
 }
 
 async function pagosEfectivoDe(tx: Tx, cajaId: number) {
@@ -177,9 +174,9 @@ async function pagosEfectivoDe(tx: Tx, cajaId: number) {
 export async function cerrarCaja(d: { contado: number; motivo?: string; quedaParaManana: number }, usuarioId: number): Promise<ResultadoCierre> {
   return prisma.$transaction(async (tx) => {
     // Bloquea la caja abierta: dos cierres simultáneos no pueden pasar los dos.
-    const filas = await tx.$queryRaw<{ id: number }[]>`SELECT id FROM cajas WHERE abiertaUnica = 1 FOR UPDATE`;
-    if (filas.length === 0) throw new ErrorDeCaja(409, "No hay una caja abierta");
-    const caja = await tx.cajas.findUniqueOrThrow({ where: { id: Number(filas[0].id) } });
+    const cajaId = await bloquearCajaAbierta(tx);
+    if (cajaId === null) throw new ErrorDeCaja(409, "No hay una caja abierta");
+    const caja = await tx.cajas.findUniqueOrThrow({ where: { id: cajaId } });
     const esperado = esperadoDeCaja({ fondoInicial: caja.fondoInicial, ...(await sumasDeCaja(tx, caja.id)) });
     const v = validarCierre({ esperado, contado: d.contado, motivo: d.motivo, quedaParaManana: d.quedaParaManana });
     if ("error" in v) throw new ErrorDeCaja(400, v.error);

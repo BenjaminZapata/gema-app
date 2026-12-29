@@ -92,6 +92,23 @@ describe("caja", () => {
     expect((await estadoActual()).esperado).toBe(2500);
   });
 
+  it("un retiro mayor al efectivo disponible da 400 y no cambia la caja; por el total justo pasa", async () => {
+    await abrirCaja(5000, ctx.usuarioId);
+    await vender(1000, ctx.tarjeta);
+    await expect(registrarMovimientoCaja({ tipo: "RETIRO", monto: 5001, motivo: "x" }, ctx.usuarioId)).rejects.toMatchObject({ status: 400 });
+    expect((await estadoActual()).esperado).toBe(5000);
+    await registrarMovimientoCaja({ tipo: "RETIRO", monto: 5000, motivo: "x" }, ctx.usuarioId);
+    expect((await estadoActual()).esperado).toBe(0);
+  });
+
+  it("dos retiros simultáneos no dejan la caja en negativo", async () => {
+    await abrirCaja(5000, ctx.usuarioId);
+    const retiro = () => registrarMovimientoCaja({ tipo: "RETIRO", monto: 3000, motivo: "x" }, ctx.usuarioId);
+    const r = await Promise.allSettled([retiro(), retiro()]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect((await estadoActual()).esperado).toBe(2000);
+  });
+
   it("cierre a ciegas: diferencia sin motivo da 400; con motivo guarda la foto y el retiro, y la siguiente propone lo que quedó", async () => {
     // La venta se hace antes de abrir: queda pendiente y la apertura la absorbe (no depende de la Tarea 5).
     await vender(2000);
@@ -129,10 +146,48 @@ describe("enganches", () => {
     expect((await estadoActual()).esperado).toBe(1000);
     await anularVenta(nueva, "x", ctx.usuarioId);
     expect((await estadoActual()).esperado).toBe(0);
+    // Sin efectivo no se puede devolver: no cambia ni la venta, ni el stock, ni la caja.
+    const stock = async () => (await prisma.productos.findUniqueOrThrow({ where: { id: `${PREFIJO}-A` } })).stock;
+    const antes = await stock();
+    await expect(anularVenta(vieja, "x", ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
+    expect((await prisma.ventas.findUniqueOrThrow({ where: { id: vieja } })).estado).toBe("ACTIVA");
+    expect(await stock()).toBe(antes);
+    expect((await estadoActual()).esperado).toBe(0);
+    await registrarMovimientoCaja({ tipo: "INGRESO", monto: 2000, motivo: "Para devolver" }, ctx.usuarioId);
     await anularVenta(vieja, "x", ctx.usuarioId);
-    expect((await estadoActual()).esperado).toBe(-2000);
+    expect((await estadoActual()).esperado).toBe(0);
     const detalle = await detalleCaja(caja.id);
     expect(detalle.movimientos.map((m) => [m.tipo, m.monto, m.ventaId])).toContainEqual(["DEVOLUCION", 2000, vieja]);
+  });
+
+  it("sin caja abierta no se puede devolver el efectivo de una caja cerrada; una venta pendiente sí se anula", async () => {
+    await abrirCaja(0, ctx.usuarioId);
+    const id = await vender(1000);
+    await cerrarCaja({ contado: 1000, quedaParaManana: 0 }, ctx.usuarioId);
+    await expect(anularVenta(id, "x", ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
+    const pendiente = await vender(1000);
+    await anularVenta(pendiente, "x", ctx.usuarioId);
+    expect((await estadoActual()).pendientes.monto).toBe(0);
+  });
+
+  it("si el efectivo de la venta ya se retiró, no se puede anular ni pasar a tarjeta", async () => {
+    await abrirCaja(0, ctx.usuarioId);
+    const id = await vender(2000);
+    await registrarMovimientoCaja({ tipo: "RETIRO", monto: 2000, motivo: "x" }, ctx.usuarioId);
+    await expect(anularVenta(id, "x", ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
+    await expect(modificarVenta(id, { pagos: [{ medioId: ctx.tarjeta, monto: 2000 }] }, ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
+    await modificarVenta(id, { pagos: [{ medioId: ctx.efectivo, monto: 2000 }], factura: { email: "a@b.com" } }, ctx.usuarioId);
+    expect((await estadoActual()).esperado).toBe(0);
+  });
+
+  it("anulación y retiro simultáneos no dejan la caja en negativo", async () => {
+    for (let i = 0; i < 8; i++) {
+      await cerrarCualquierAbierta();
+      await abrirCaja(0, ctx.usuarioId);
+      const id = await vender(2000);
+      await Promise.allSettled([anularVenta(id, "x", ctx.usuarioId), registrarMovimientoCaja({ tipo: "RETIRO", monto: 2000, motivo: "x" }, ctx.usuarioId)]);
+      expect((await estadoActual()).esperado).toBe(0);
+    }
   });
 
   it("no se pueden cambiar los pagos de una venta cuyo efectivo está en una caja cerrada", async () => {

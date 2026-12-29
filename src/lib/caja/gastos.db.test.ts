@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { firmarSesion, secretoSesion } from "@/lib/auth/sesion";
 import crearGasto from "@/pages/api/gastos/index";
 import gastoPorId from "@/pages/api/gastos/[id]";
-import { abrirCaja, cerrarCaja } from "./servicio";
+import { abrirCaja, cerrarCaja, estadoActual } from "./servicio";
 
 const PREFIJO = "PRUEBA-F4G";
 const ctx = { efectivo: 0, tarjeta: 0, token: "", cajasPrevias: [] as number[] };
@@ -53,6 +53,38 @@ describe("API de gastos con caja", () => {
     await cerrarCaja({ contado: 600, quedaParaManana: 0 }, (await prisma.usuarios.findFirstOrThrow({ where: { rol: "DUENO" } })).id);
     expect((await llamar(gastoPorId, "PUT", { total: 1 }, { id: String(gasto.id) })).statusCode).toBe(409);
     expect((await llamar(gastoPorId, "DELETE", undefined, { id: String(gasto.id) })).statusCode).toBe(409);
+  });
+
+  it("en efectivo: si se resta de la caja no puede superar lo disponible; si no se resta, puede ser mayor", async () => {
+    const dueno = (await prisma.usuarios.findFirstOrThrow({ where: { rol: "DUENO" } })).id;
+    const datos = { nombre: `${PREFIJO} tope`, tipo: "Otros", fecha: "2026-10-12", medioId: ctx.efectivo };
+    const crear = (total: number, afectaCaja: boolean) => llamar(crearGasto, "POST", { ...datos, total, afectaCaja });
+    expect((await crear(100, true)).statusCode).toBe(409); // sin caja abierta
+    expect((await crear(100, false)).statusCode).toBe(201);
+    await abrirCaja(1000, dueno);
+    expect((await crear(1001, true)).statusCode).toBe(400);
+    const ajeno = await crear(50000, false);
+    expect(ajeno.statusCode).toBe(201);
+    expect((await estadoActual()).esperado).toBe(1000);
+    const r = await crear(600, true);
+    expect(r.statusCode).toBe(201);
+    const id = String((r.body as { id: number }).id);
+    // Editar: no puede pasarse por el aumento ni marcando la casilla después.
+    expect((await llamar(gastoPorId, "PUT", { total: 1001 }, { id })).statusCode).toBe(400);
+    expect((await llamar(gastoPorId, "PUT", { afectaCaja: true }, { id: String((ajeno.body as { id: number }).id) })).statusCode).toBe(400);
+    expect((await llamar(gastoPorId, "PUT", { total: 1000 }, { id })).statusCode).toBe(200);
+    expect((await estadoActual()).esperado).toBe(0);
+    await cerrarCaja({ contado: 0, quedaParaManana: 0 }, dueno);
+  });
+
+  it("dos gastos simultáneos no dejan la caja en negativo", async () => {
+    const dueno = (await prisma.usuarios.findFirstOrThrow({ where: { rol: "DUENO" } })).id;
+    await abrirCaja(1000, dueno);
+    const gasto = () => llamar(crearGasto, "POST", { nombre: `${PREFIJO} par`, tipo: "Otros", fecha: "2026-10-12", total: 700, medioId: ctx.efectivo, afectaCaja: true });
+    const r = await Promise.all([gasto(), gasto()]);
+    expect(r.filter((x) => x.statusCode === 201)).toHaveLength(1);
+    expect((await estadoActual()).esperado).toBe(300);
+    await cerrarCaja({ contado: 300, quedaParaManana: 0 }, dueno);
   });
 
   it("un gasto nuevo sin medio de pago da 400", async () => {

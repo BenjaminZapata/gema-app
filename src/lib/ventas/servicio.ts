@@ -1,12 +1,14 @@
 // Escrituras y lecturas de ventas. Toda la lógica que toca varias tablas vive acá, dentro de transacciones.
 import type { NextApiResponse } from "next";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { esConflictoDeTransaccion, responderErrorInterno } from "@/lib/errores";
 import type { CrearVentaDatos, ModificarVentaDatos } from "@/types/ventasSchemas";
 import type { VentaLectura } from "@/types/ventas";
 import { calcularVenta, MENSAJE_DEBAJO_COSTO, validarDescuento, validarPagos } from "./calculos";
 import { registrarMovimiento } from "@/lib/productos/movimientos";
-import { cajaAbiertaId, cajaEstaCerrada, mediosEfectivo } from "@/lib/caja/enganches";
+import { MENSAJE_CAMBIO_SUPERA_CAJA, MENSAJE_DEVOLUCION_SIN_CAJA, MENSAJE_DEVOLUCION_SUPERA_CAJA } from "@/lib/caja/calculos";
+import { bloquearCajaAbierta, cajaAbiertaId, cajaEstaCerrada, disponibleEnCaja, mediosEfectivo } from "@/lib/caja/enganches";
 import { ErrorDeCliente, registrarAnulacion, registrarCompra } from "@/lib/clientes/servicio";
 import { aVentaLectura, SELECT_VENTA } from "./consultas";
 import { agruparPorDiaYMedio, type GrupoFacturacion } from "./facturacion";
@@ -145,6 +147,9 @@ export async function listarVentas(): Promise<VentaLectura[]> {
   return ventas.map(aVentaLectura);
 }
 
+// Estas operaciones bloquean la caja a mitad de camino: ver bloquearCajaAbierta.
+const LEER_CONFIRMADO = { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted };
+
 export const MENSAJE_PAGOS_FACTURADOS = "Hay pagos ya facturados: desmarcalos en Facturación antes de cambiarlos.";
 
 export async function anularVenta(id: number, motivo: string, usuarioId: number) {
@@ -173,24 +178,24 @@ export async function anularVenta(id: number, motivo: string, usuarioId: number)
         ventaId: id,
       });
     }
-    // El efectivo de una caja ya cerrada se devuelve desde la caja abierta (o queda pendiente si no hay).
-    const pagosCerrados = [];
-    for (const p of await tx.pagosventa.findMany({ where: { ventaId: id, cajaId: { not: null } } })) {
-      if (await cajaEstaCerrada(tx, p.cajaId)) pagosCerrados.push(p);
-    }
-    if (pagosCerrados.length > 0) {
-      const abierta = await cajaAbiertaId(tx);
-      for (const p of pagosCerrados) {
+    // El efectivo se devuelve desde la caja abierta. Si la venta es de esa misma caja, al anularla ya dejó de sumar;
+    // si es de una caja cerrada, sale como devolución. En ningún caso la caja puede quedar en negativo.
+    const pagosEnCaja = await tx.pagosventa.findMany({ where: { ventaId: id, cajaId: { not: null } } });
+    if (pagosEnCaja.length > 0) {
+      const abierta = await bloquearCajaAbierta(tx);
+      if (abierta === null) throw new ErrorDeVenta(409, MENSAJE_DEVOLUCION_SIN_CAJA);
+      for (const p of pagosEnCaja.filter((p) => p.cajaId !== abierta)) {
         await tx.movimientoscaja.create({
           data: { cajaId: abierta, tipo: "DEVOLUCION", monto: p.monto, motivo: `Anulación de venta N° ${id}`, usuarioId, fecha: new Date(), ventaId: id },
         });
       }
+      if ((await disponibleEnCaja(tx, abierta)) < 0) throw new ErrorDeVenta(409, MENSAJE_DEVOLUCION_SUPERA_CAJA);
     }
     await registrarAnulacion(tx, { ventaId: id, usuarioId });
     const requiereNotaCredito = (await tx.pagosventa.count({ where: { ventaId: id, facturado: true } })) > 0;
     if (requiereNotaCredito) await tx.ventas.update({ where: { id }, data: { requiereNotaCredito: true } });
     return { requiereNotaCredito };
-  });
+  }, LEER_CONFIRMADO);
 }
 
 export async function modificarVenta(id: number, datos: ModificarVentaDatos, usuarioId: number) {
@@ -209,13 +214,14 @@ export async function modificarVenta(id: number, datos: ModificarVentaDatos, usu
       if (renglonCuenta(venta.pagos) !== renglonCuenta(datos.pagos)) {
         throw new ErrorDeVenta(409, "Los pagos a cuenta corriente no se pueden modificar: anulá la venta y cargala de nuevo.");
       }
+      const efectivoNuevo = await mediosEfectivo(tx, datos.pagos.map((p) => p.medioId));
+      const tocaCaja = efectivoNuevo.size > 0 || venta.pagos.some((p) => p.cajaId !== null);
+      const cajaNueva = tocaCaja ? await bloquearCajaAbierta(tx) : null;
       for (const p of venta.pagos) {
         if (await cajaEstaCerrada(tx, p.cajaId)) {
           throw new ErrorDeVenta(409, "El efectivo de esta venta ya está en una caja cerrada: no se pueden cambiar los pagos.");
         }
       }
-      const efectivoNuevo = await mediosEfectivo(tx, datos.pagos.map((p) => p.medioId));
-      const cajaNueva = efectivoNuevo.size > 0 ? await cajaAbiertaId(tx) : null;
       const error = validarPagos(venta.total, datos.pagos);
       if (error) throw new ErrorDeVenta(400, error);
       await validarMedios(tx, datos.pagos.map((p) => p.medioId));
@@ -225,6 +231,11 @@ export async function modificarVenta(id: number, datos: ModificarVentaDatos, usu
       await tx.pagosventa.createMany({
         data: datos.pagos.map((p) => ({ ventaId: id, medioId: p.medioId, monto: p.monto, cajaId: efectivoNuevo.has(p.medioId) ? cajaNueva : null })),
       });
+      const sumar = (pagos: { monto: number }[]) => pagos.reduce((s, p) => s + p.monto, 0);
+      const bajaElEfectivo = sumar(datos.pagos.filter((p) => efectivoNuevo.has(p.medioId))) < sumar(venta.pagos.filter((p) => p.cajaId !== null));
+      if (cajaNueva !== null && bajaElEfectivo && (await disponibleEnCaja(tx, cajaNueva)) < 0) {
+        throw new ErrorDeVenta(409, MENSAJE_CAMBIO_SUPERA_CAJA);
+      }
     }
 
     await tx.ventas.update({
@@ -239,7 +250,7 @@ export async function modificarVenta(id: number, datos: ModificarVentaDatos, usu
             : { solicitaFactura: true, facturaEmail: datos.factura.email, facturaCuitRazon: datos.factura.cuitRazon || null }),
       },
     });
-  });
+  }, LEER_CONFIRMADO);
 }
 
 export interface DatosFacturacion {

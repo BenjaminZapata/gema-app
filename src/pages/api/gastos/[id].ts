@@ -3,9 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { conPermiso, type ReqConUsuario } from "@/lib/auth/conPermiso";
 import { filtroGastos, puedeModificarGasto, puedeUsarTipo } from "@/lib/auth/gastos";
 import { gastoUpdateSchema } from "@/types/gastosSchemas";
-import { INCLUIR_USUARIO } from "./index";
-import { responderErrorInterno } from "@/lib/errores";
-import { cajaAbiertaId, cajaEstaCerrada, mediosEfectivo } from "@/lib/caja/enganches";
+import { INCLUIR_USUARIO, LEER_CONFIRMADO } from "./index";
+import { asignarGastoACaja, responderErrorDeCaja } from "@/lib/caja/servicio";
+import { cajaEstaCerrada, mediosEfectivo } from "@/lib/caja/enganches";
 
 async function handler(req: ReqConUsuario, res: NextApiResponse) {
   const idParam = req.query.id;
@@ -41,16 +41,19 @@ async function handler(req: ReqConUsuario, res: NextApiResponse) {
       const afectaCaja = parsed.data.afectaCaja ?? existente.afectaCaja;
       const updated = await prisma.$transaction(async (tx) => {
         const esEfectivo = medioId !== null && (await mediosEfectivo(tx, [medioId])).size > 0;
-        const cajaId = afectaCaja && esEfectivo ? (existente.cajaId ?? (await cajaAbiertaId(tx))) : null;
+        const total = parsed.data.total ?? existente.total;
+        // Lo que ya estaba restado no vuelve a contar: solo se valida lo que se suma al gasto.
+        const yaRestado = existente.cajaId !== null ? existente.total : 0;
+        const cajaId = !(afectaCaja && esEfectivo) ? null : total <= yaRestado ? existente.cajaId : await asignarGastoACaja(tx, total - yaRestado);
         return tx.gastos.update({ where: { id }, data: { ...parsed.data, cajaId }, include: INCLUIR_USUARIO });
-      });
+      }, LEER_CONFIRMADO);
       return res.status(200).json(updated);
     }
 
     await prisma.gastos.delete({ where: { id } });
     return res.status(200).json({ message: "Gasto eliminado" });
   } catch (error) {
-    return responderErrorInterno(res, error);
+    return responderErrorDeCaja(res, error);
   }
 }
 
