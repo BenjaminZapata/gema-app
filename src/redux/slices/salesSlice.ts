@@ -3,12 +3,10 @@ import axios from "axios";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { toast } from "sonner";
 // Importes propios
-import {
-  PaymentMethodsTypes,
-  SaleProductDetailsTypes,
-  SalesTypes,
-} from "@/types/CommonTypes";
+import { PaymentMethodsTypes, SalesTypes } from "@/types/CommonTypes";
+import type { CrearVentaDatos, ModificarVentaDatos } from "@/types/ventasSchemas";
 import { localURL, status } from "@/utils/Utils";
+import { mensajeDeError } from "@/lib/mensajeDeError";
 import { StatusTypes } from "@/utils/Commons";
 
 interface salesSliceTypes {
@@ -30,11 +28,12 @@ const initialState: salesSliceTypes = {
 //* metodos de pago
 export const addPaymentMethod = createAsyncThunk(
   "sales/addPaymentMethod",
-  async (data: { nombre: string; observaciones?: string }) => {
+  async (data: { nombre: string; observaciones?: string; esEfectivo?: boolean }) => {
     try {
       const res = await axios.post(`${localURL}/api/paymentmethods`, {
         nombre: data.nombre,
         observaciones: data.observaciones,
+        esEfectivo: data.esEfectivo === true,
       });
       toast.success("Se ha creado el metodo de pago");
       return res.data;
@@ -51,8 +50,9 @@ export const deletePaymentMethod = createAsyncThunk(
       const res = await axios.delete(`${localURL}/api/paymentmethods/${id}`);
       toast.success("Se ha eliminado el metodo de pago");
       return res.data;
-    } catch {
-      toast.error("ERROR: No se pudo eliminar el metodo de pago");
+    } catch (e) {
+      // Por ejemplo, "Ese medio de pago tiene ventas registradas".
+      toast.error(mensajeDeError(e, "ERROR: No se pudo eliminar el metodo de pago"));
     }
   }
 );
@@ -70,26 +70,44 @@ export const getPaymentMethods = createAsyncThunk(
 );
 
 //* ventas
-export const addSale = createAsyncThunk(
+export const addSale = createAsyncThunk<SalesTypes, CrearVentaDatos, { rejectValue: string }>(
   "sales/addSale",
-  async (data: {
-    mediosdepago: number;
-    productList: SaleProductDetailsTypes[];
-    total: number;
-  }) => {
+  async (datos, { rejectWithValue }) => {
     try {
-      const { productList, mediosdepago, total } = data;
-      productList.forEach((prod) => delete prod.nombre);
-      const apiObject = {
-        detalles: productList,
-        fecha: new Date(),
-        mediosdepago: mediosdepago,
-        total: total,
-      };
-      const res = await axios.post(`${localURL}/api/sales`, apiObject);
+      const res = await axios.post(`${localURL}/api/sales`, datos);
       return res.data;
-    } catch {
-      toast.error("ERROR: No se pudo añadir la venta");
+    } catch (e) {
+      const mensaje = mensajeDeError(e, "No se pudo registrar la venta");
+      toast.error(mensaje);
+      return rejectWithValue(mensaje);
+    }
+  }
+);
+
+export const anularVenta = createAsyncThunk<SalesTypes, { id: number; motivo: string }, { rejectValue: string }>(
+  "sales/anularVenta",
+  async ({ id, motivo }, { rejectWithValue }) => {
+    try {
+      const res = await axios.post(`${localURL}/api/sales/${id}/anular`, { motivo });
+      return res.data;
+    } catch (e) {
+      const mensaje = mensajeDeError(e, "No se pudo anular la venta");
+      toast.error(mensaje);
+      return rejectWithValue(mensaje);
+    }
+  }
+);
+
+export const modificarVenta = createAsyncThunk<SalesTypes, { id: number; datos: ModificarVentaDatos }, { rejectValue: string }>(
+  "sales/modificarVenta",
+  async ({ id, datos }, { rejectWithValue }) => {
+    try {
+      const res = await axios.put(`${localURL}/api/sales/${id}`, datos);
+      return res.data;
+    } catch (e) {
+      const mensaje = mensajeDeError(e, "No se pudo modificar la venta");
+      toast.error(mensaje);
+      return rejectWithValue(mensaje);
     }
   }
 );
@@ -103,18 +121,6 @@ export const getSales = createAsyncThunk("sales/getSales", async () => {
   }
 });
 
-export const deleteSale = createAsyncThunk(
-  "sales/deleteSale",
-  async (id: number) => {
-    try {
-      const res = await axios.delete(`${localURL}/api/sales/${id}`);
-      toast.success("Se ha eliminado la venta");
-      return res.data;
-    } catch {
-      toast.error("ERROR: No se pudo eliminar la venta");
-    }
-  }
-);
 
 const salesSlice = createSlice({
   name: "salesSlice",
@@ -137,15 +143,16 @@ const salesSlice = createSlice({
       state.statusPaymentMethods = status.succeded;
       state.paymentMethods = payload;
     });
-    // addSale
-    builder.addCase(addSale.fulfilled, () => {
-      getSales();
-      toast.success("Venta agregada con exito");
+    // addSale: la venta nueva va primero (la lista está ordenada por fecha descendente)
+    builder.addCase(addSale.fulfilled, (state, { payload }) => {
+      state.sales.unshift(payload);
     });
-    builder.addCase(addSale.rejected, () => {
-      getSales();
-      toast.error("Hubo un error al añadir la venta");
-    });
+    // anularVenta / modificarVenta: se reemplaza la venta por la versión del servidor
+    const reemplazar = (state: salesSliceTypes, venta: SalesTypes) => {
+      state.sales = state.sales.map((s) => (s.id === venta.id ? venta : s));
+    };
+    builder.addCase(anularVenta.fulfilled, (state, { payload }) => reemplazar(state, payload));
+    builder.addCase(modificarVenta.fulfilled, (state, { payload }) => reemplazar(state, payload));
     // getSales
     builder.addCase(getSales.pending, (state) => {
       state.statusSales = status.pending;
@@ -153,19 +160,10 @@ const salesSlice = createSlice({
     builder.addCase(getSales.fulfilled, (state, { payload }) => {
       state.statusSales = status.succeded;
       state.sales = payload;
-      toast.success("Ventas obtenidas con exito");
     });
     builder.addCase(getSales.rejected, (state) => {
       state.statusSales = status.failed;
       toast.error("Hubo un error al obtener las ventas");
-    });
-    // deleteSale
-    builder.addCase(deleteSale.pending, (state) => {
-      state.statusSales = status.pending;
-    });
-    builder.addCase(deleteSale.fulfilled, (state) => {
-      state.statusSales = status.succeded;
-      getSales();
     });
   },
 });

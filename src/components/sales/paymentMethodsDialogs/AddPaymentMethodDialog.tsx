@@ -3,10 +3,12 @@ import { addPaymentMethod, getPaymentMethods } from "@/redux/slices/salesSlice";
 import { paymentMethodSchema } from "@/types/validationSchemas";
 import {
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   TextField,
 } from "@mui/material";
 import React, { useState } from "react";
@@ -25,11 +27,13 @@ export const AddPaymentMethodDialog = ({
   const [paymentMethodName, setPaymentMethodName] = useState<string>("");
   const [paymentMethodObservations, setPaymentMethodObservations] =
     useState<string>("");
+  const [esEfectivo, setEsEfectivo] = useState(false);
   const dispatch = useAppDispatch();
 
   const handleDialogClose = () => {
     setOpen(false);
     setPaymentMethodName("");
+    setEsEfectivo(false);
   };
 
   return (
@@ -47,7 +51,7 @@ export const AddPaymentMethodDialog = ({
             try {
               const validation = paymentMethodSchema.parse(formJson);
               const sendData = async () => {
-                await dispatch(addPaymentMethod(validation));
+                await dispatch(addPaymentMethod({ ...validation, esEfectivo }));
                 await dispatch(getPaymentMethods());
               };
               sendData();
@@ -90,6 +94,7 @@ export const AddPaymentMethodDialog = ({
               setPaymentMethodObservations(e.target.value);
             }}
           />
+          <FormControlLabel control={<Checkbox checked={esEfectivo} onChange={(e) => setEsEfectivo(e.target.checked)} />} label="Es efectivo (cuenta para la caja)" />
         </DialogContent>
         <DialogActions sx={(theme) => ({ color: theme.palette.common.black })}>
           <Button onClick={handleDialogClose} color="inherit">

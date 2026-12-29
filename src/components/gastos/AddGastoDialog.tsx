@@ -3,11 +3,14 @@
 import React, { useEffect, useState } from "react";
 import {
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   FormControl,
+  FormControlLabel,
+  FormHelperText,
   InputLabel,
   MenuItem,
   Select,
@@ -17,12 +20,16 @@ import {
 import { toast } from "sonner";
 import { ZodError } from "zod";
 import { gastoSchema, TipoGastoEnum } from "@/types/gastosSchemas";
-import { usePermiso } from "@/hooks/useSesion";
+import { usePermiso } from "@/hooks/useSesion";
+import { mediosSinCuentaCorriente } from "@/lib/clientes/reglas";
+import { ETIQUETA_RESTA_CAJA } from "@/lib/caja/calculos";
+import { diaArgentina } from "@/lib/ventas/facturacion";
 
 type PaymentMethod = {
   id: number;
   nombre: string;
   observaciones?: string | null;
+  esEfectivo?: boolean;
 };
 
 export type Gasto = {
@@ -34,6 +41,10 @@ export type Gasto = {
   total: number;
   usuarioId?: number | null;
   usuario?: { id: number; nombre: string } | null;
+  medioId?: number | null;
+  afectaCaja?: boolean;
+  cajaId?: number | null;
+  medio?: { id: number; nombre: string; esEfectivo: boolean } | null;
 };
 
 interface AddGastoDialogProps {
@@ -45,7 +56,8 @@ interface AddGastoDialogProps {
 const getDefaultFormValues = () => ({
   nombre: "",
   tipo: TipoGastoEnum.options[0] ?? "Servicios",
-  fecha: new Date().toISOString().slice(0, 10),
+  // Hoy en hora argentina: en UTC, desde las 21:00 ya es mañana.
+  fecha: diaArgentina(new Date()),
   observaciones: "",
   total: "0",
 });
@@ -59,6 +71,8 @@ export const AddGastoDialog = ({
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [afectaCaja, setAfectaCaja] = useState(false);
+  const esEfectivo = !!paymentMethods.find((m) => String(m.id) === selectedPaymentMethod)?.esEfectivo;
   const puedeSueldos = usePermiso("gastos.sueldos");
 
   useEffect(() => {
@@ -71,9 +85,9 @@ export const AddGastoDialog = ({
           throw new Error("No se pudieron cargar los métodos de pago");
         }
         const data = await response.json();
-        setPaymentMethods(Array.isArray(data) ? data : []);
+        setPaymentMethods(Array.isArray(data) ? mediosSinCuentaCorriente(data) : []);
         if (Array.isArray(data) && data.length > 0) {
-          setSelectedPaymentMethod(data[0].nombre);
+          setSelectedPaymentMethod(String(data[0].id));
         }
       } catch (error) {
         console.error(error);
@@ -83,30 +97,31 @@ export const AddGastoDialog = ({
     loadPaymentMethods();
   }, [open]);
 
+  // Por defecto descuenta de la caja si el medio es efectivo; el usuario puede cambiarlo.
+  useEffect(() => {
+    const medio = paymentMethods.find((m) => String(m.id) === selectedPaymentMethod);
+    setAfectaCaja(!!medio?.esEfectivo);
+  }, [selectedPaymentMethod, paymentMethods]);
+
   const handleDialogClose = () => {
     setOpen(false);
     setFormData(getDefaultFormValues());
     setSelectedPaymentMethod("");
+    setAfectaCaja(false);
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsSubmitting(true);
 
-    const paymentMethodLabel = selectedPaymentMethod?.trim();
-    const baseObservaciones = formData.observaciones?.trim() || "";
-    const observacionesValue = paymentMethodLabel
-      ? baseObservaciones
-        ? `${paymentMethodLabel} - ${baseObservaciones}`
-        : paymentMethodLabel
-      : baseObservaciones || undefined;
-
     const payload = {
       nombre: formData.nombre.trim(),
       tipo: formData.tipo,
       fecha: formData.fecha,
-      observaciones: observacionesValue,
+      observaciones: formData.observaciones?.trim() || undefined,
       total: Number(formData.total),
+      medioId: Number(selectedPaymentMethod),
+      afectaCaja,
     };
 
     try {
@@ -232,13 +247,26 @@ export const AddGastoDialog = ({
               </MenuItem>
             ) : (
               paymentMethods.map((method) => (
-                <MenuItem key={method.id} value={method.nombre}>
+                <MenuItem key={method.id} value={String(method.id)}>
                 {/* Solo dejo la primera letra en mayúscula */}
                   {method.nombre.charAt(0).toUpperCase() + method.nombre.slice(1).toLowerCase()}
                 </MenuItem>
               ))
             )}
           </Select>
+        </FormControl>
+        <FormControl>
+          <FormControlLabel
+            control={<Checkbox checked={afectaCaja} onChange={(e) => setAfectaCaja(e.target.checked)} />}
+            label={esEfectivo ? ETIQUETA_RESTA_CAJA : "Descontar este gasto del resumen del día"}
+          />
+          {esEfectivo && (
+            <FormHelperText>
+              {afectaCaja
+                ? "Se paga con efectivo de la caja: no puede superar lo disponible."
+                : "Se paga con efectivo que no es de la caja: el gasto queda registrado y la caja no cambia."}
+            </FormHelperText>
+          )}
         </FormControl>
         <TextField
           id="observaciones"

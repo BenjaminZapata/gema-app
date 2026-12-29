@@ -1,79 +1,28 @@
-import { conPermiso } from "@/lib/auth/conPermiso";
-import { NextApiRequest, NextApiResponse } from "next";
-import { prisma } from "../../../lib/prisma";
-import { responderErrorInterno } from "@/lib/errores";
+import { NextApiResponse } from "next";
+import { conPermiso, type ReqConUsuario } from "@/lib/auth/conPermiso";
+import { modificarVenta, obtenerVenta, responderErrorDeVenta } from "@/lib/ventas/servicio";
+import { modificarVentaSchema, primerError } from "@/types/ventasSchemas";
 
-async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse
-) {
+export function idDeVenta(req: ReqConUsuario): number | null {
   const id = Number(req.query.id);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
 
-  if (!Number.isInteger(id) || id <= 0) {
-    return res.status(400).json({ error: "El ID de la venta no es valido" });
-  }
-
+async function handler(req: ReqConUsuario, res: NextApiResponse) {
+  const id = idDeVenta(req);
+  if (id === null) return res.status(400).json({ error: "El ID de la venta no es válido" });
   try {
-    switch (req.method) {
-      case "DELETE":
-        const deletedSaleData = await prisma.$transaction(async (tx) => {
-          //* 1. Obtenemos la data para restaurar el stock mas tarde
-          const saleDetails = await tx.detalledeventas.findMany({
-            where: { ventacodigo: id },
-            select: {
-              productocodigo: true,
-              cantidad: true,
-            },
-          });
-
-          if (!saleDetails || saleDetails.length == 0) {
-            const saleExists = await tx.ventas.findUnique({
-              where: { id: id },
-              select: { id: true },
-            });
-            if (!saleExists) {
-              throw new Error(
-                `Venta con ID ${id} no encontrada para eliminar.`
-              );
-            }
-          }
-
-          for (const detail of saleDetails) {
-            await tx.productos.update({
-              where: {
-                id: detail.productocodigo,
-              },
-              data: {
-                stock: {
-                  increment: Number(detail.cantidad),
-                },
-                fechamodificacion: new Date(),
-              },
-            });
-          }
-
-          await tx.detalledeventas.deleteMany({
-            where: {
-              ventacodigo: id,
-            },
-          });
-
-          const deletedSale = await tx.ventas.delete({
-            where: { id: id },
-          });
-          return deletedSale;
-        });
-
-        res.status(200).json(deletedSaleData);
-        break;
-
-      default:
-        res.setHeader("Allow", ["DELETE"]);
-        res.status(405).end(`Method ${req.method} Not Allowed`);
+    if (req.method === "PUT") {
+      const parsed = modificarVentaSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: primerError(parsed.error) });
+      await modificarVenta(id, parsed.data, req.usuario.id);
     }
+    const venta = await obtenerVenta(id);
+    if (!venta) return res.status(404).json({ error: "Venta no encontrada" });
+    return res.status(200).json(venta);
   } catch (error) {
-    return responderErrorInterno(res, error);
+    return responderErrorDeVenta(res, error);
   }
 }
 
-export default conPermiso({ DELETE: "ventas.eliminar" }, handler);
+export default conPermiso({ GET: "ventas.leer", PUT: "ventas.modificar" }, handler);

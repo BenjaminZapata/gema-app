@@ -8,7 +8,8 @@ import { RUTAS_PUBLICAS } from "@/lib/auth/cliente";
 
 export const PageLayout = ({ children }: { children: React.ReactNode }) => {
   const pathname = usePathname();
-  if (pathname && RUTAS_PUBLICAS.includes(pathname)) return <>{children}</>;
+  // Login, setup y el ticket imprimible se muestran sin menú lateral.
+  if (pathname && (RUTAS_PUBLICAS.includes(pathname) || /^\/ventas\/\d+\/ticket$/.test(pathname))) return <>{children}</>;
 
   return (
     <Box display={"flex"}>

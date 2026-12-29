@@ -1,271 +1,126 @@
-import {
-  PaymentMethodsTypes,
-  ProductTypes,
-  SaleDetailTypes,
-  SalesTypes,
-} from "@/types/CommonTypes";
-import { months } from "@/utils/Commons";
-import { Delete, ExpandMore } from "@mui/icons-material";
-import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
-  Box,
-  Button,
-  ButtonProps,
-  styled,
-  TableCell,
-  TableRow,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import { Block, Edit, ExpandMore, Print } from "@mui/icons-material";
+import { Accordion, AccordionDetails, AccordionSummary, Box, Button, TableCell, TableRow, Typography } from "@mui/material";
 import { lighten, useTheme } from "@mui/material/styles";
 import React, { SyntheticEvent, useState } from "react";
-import { DeleteSaleDialog } from "./salesDialogs/DeleteSaleDialog";
-import { SaleProductsListDialog } from "./salesDialogs/SaleProductsListDialog";
+import { formatearPesos } from "@/lib/ventas/calculos";
+import type { PaymentMethodsTypes, SalesTypes } from "@/types/CommonTypes";
+import { months } from "@/utils/Commons";
+import { EtiquetasVenta } from "./EtiquetasVenta";
 import { SaleProductDetail } from "./SaleProductDetail";
+import { DialogoAnularVenta } from "./salesDialogs/DialogoAnularVenta";
+import { DialogoModificarVenta } from "./salesDialogs/DialogoModificarVenta";
+import { SaleProductsListDialog } from "./salesDialogs/SaleProductsListDialog";
 
-const SaleDeleteButton = styled(Button)<ButtonProps>(({ theme }) => ({
-  border: `1px solid ${theme.palette.common.black}`,
-  borderRadius: theme.spacing(1),
-  height: theme.spacing(4),
-  minWidth: theme.spacing(0),
-  padding: theme.spacing(0.5),
-  width: theme.spacing(4),
-  "& .MuiSvgIcon-root": {
-    height: theme.spacing(2.5),
-    width: theme.spacing(2.5),
-  },
-}));
-
-interface SaleDetailRowTypes {
-  detalles: SaleDetailTypes[] | undefined;
+interface SaleDetailRowProps {
   expanded: string | false;
-  handleChange: (
-    panel: string
-  ) => (event: SyntheticEvent<Element, Event>, expanded: boolean) => void;
-  handleSaleDelete: (id: number) => void;
+  handleChange: (panel: string) => (event: SyntheticEvent, expanded: boolean) => void;
   index: number;
   isFirstSaleOfMonth?: boolean;
+  esUltima: boolean;
   paymentMethods: PaymentMethodsTypes[];
-  products: ProductTypes[];
   sale: SalesTypes;
-  sales: SalesTypes[];
 }
 
-export const SaleDetailRow = ({
-  detalles,
-  expanded,
-  handleChange,
-  handleSaleDelete,
-  index,
-  isFirstSaleOfMonth = false,
-  paymentMethods,
-  products,
-  sale,
-  sales,
-}: SaleDetailRowTypes) => {
+export const SaleDetailRow = ({ expanded, handleChange, index, isFirstSaleOfMonth = false, esUltima, paymentMethods, sale }: SaleDetailRowProps) => {
   const theme = useTheme();
-  const [deleteSaleOpen, setDeleteSaleOpen] = useState<boolean>(false);
-  const date = new Date(sale.fecha);
-  const day = date.getDate();
-  const month = date.getMonth();
-  const time = `${date.getHours()}:${String(date.getMinutes()).padStart(
-    2,
-    "0"
-  )}:${String(date.getSeconds()).padStart(2, "0")}`;
-  const barColor = lighten(
-    theme.palette.primary.main,
-    Math.min(0.9, 0.12 + month * 0.06)
-  );
-  const paymentMethod = paymentMethods
-    ? paymentMethods?.find((p) => p.id == String(sale.mediosdepago))?.nombre
-    : "";
-
-  const { id, total } = sale;
-  const isExpanded = expanded === `panel${index}`;
+  const [anularAbierto, setAnularAbierto] = useState(false);
+  const [modificarAbierto, setModificarAbierto] = useState(false);
+  const fecha = new Date(sale.fecha);
+  const mes = fecha.getMonth();
+  const hora = fecha.toLocaleTimeString("es-AR", { hourCycle: "h23" });
+  const anulada = sale.estado === "ANULADA";
+  const borde = esUltima ? "none" : "1px solid rgba(224, 224, 224, 1)";
+  const panel = `panel${index}`;
+  const textoPagos = sale.pagos.map((p) => `${p.medio.nombre} ${formatearPesos(p.monto)}`).join(" · ");
 
   return (
     <>
-      <TableRow hover key={id} sx={{ width: "100%" }}>
-        <TableCell
-          data-name="SaleDateCell"
-          sx={{
-            position: "relative",
-            borderBottom:
-              index == sales.length - 1
-                ? "none"
-                : "1px solid rgba(224, 224, 224, 1)",
-            minWidth: "140px",
-            p: 0,
-          }}
-        >
-          <Box
-            sx={{
-              display: "flex",
-              width: "100%",
-            }}
-          >
-            {isFirstSaleOfMonth && (
-              <Box
-                sx={{
-                  position: "absolute",
-                  left: theme.spacing(1),
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  width: theme.spacing(1.25),
-                  height: isExpanded ? theme.spacing(6) : theme.spacing(5),
-                  borderRadius: `${theme.shape.borderRadius}px 2px 2px ${theme.shape.borderRadius}px`,
-                  backgroundColor: barColor,
-                  flexShrink: 0,
-                }}
-              />
-            )}
+      <TableRow hover sx={{ opacity: anulada ? 0.55 : 1 }}>
+        <TableCell sx={{ position: "relative", borderBottom: borde, minWidth: "140px", p: 0 }}>
+          {isFirstSaleOfMonth && (
             <Box
-              display={"flex"}
-              flexDirection={"column"}
-              alignItems={"center"}
-              justifyContent={"center"}
-              width={"100%"}
               sx={{
-                pl: `calc(${theme.spacing(1.25)} + ${theme.spacing(2)})`
+                position: "absolute",
+                left: theme.spacing(1),
+                top: "50%",
+                transform: "translateY(-50%)",
+                width: theme.spacing(1.25),
+                height: theme.spacing(5),
+                borderRadius: `${theme.shape.borderRadius}px 2px 2px ${theme.shape.borderRadius}px`,
+                backgroundColor: lighten(theme.palette.primary.main, Math.min(0.9, 0.12 + mes * 0.06)),
               }}
-            >
-              <Typography variant="h6">
-                {day} de {months[month].slice(0, 3).toUpperCase()}
-              </Typography>
-              <Typography>{time}</Typography>
-              <Typography fontSize="12px" color="text.secondary">
-                {sale.usuario?.nombre ?? "—"}
-              </Typography>
-            </Box>
+            />
+          )}
+          <Box display="flex" flexDirection="column" alignItems="center" pl={`calc(${theme.spacing(1.25)} + ${theme.spacing(2)})`}>
+            <Typography variant="h6">
+              {fecha.getDate()} de {months[mes].slice(0, 3).toUpperCase()}
+            </Typography>
+            <Typography>{hora}</Typography>
+            <Typography fontSize="12px" color="text.secondary">
+              N° {sale.id} · {sale.usuario?.nombre ?? "—"}
+            </Typography>
           </Box>
         </TableCell>
-        <TableCell
-          data-name="SaleDetailsCell"
-          sx={{
-            borderBottom:
-              index == sales.length - 1
-                ? "none"
-                : "1px solid rgba(224, 224, 224, 1)",
-          }}
-        >
-          <Box
-            sx={(theme) => ({
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              paddingInline: theme.spacing(),
-            })}
-          >
-            <Box width={"75%"}>
-              <Accordion
-                expanded={expanded === `panel${index}`}
-                onChange={handleChange(`panel${index}`)}
-              >
-                <AccordionSummary
-                  data-name="SaleAccordion"
-                  expandIcon={<ExpandMore />}
-                  aria-controls={`panel${index}-content`}
-                  id={`panel${index}-header`}
-                  sx={(theme) => ({
-                    minHeight: theme.spacing(0),
-                    "& .MuiAccordionSummary-content": {
-                      marginY: theme.spacing(1),
-                    },
-                    "&.Mui-expanded": {
-                      minHeight: theme.spacing(0),
-                    },
-                    "& .MuiAccordionSummary-content.Mui-expanded": {
-                      marginY: theme.spacing(2),
-                    },
-                  })}
-                >
-                  <Typography component="span" fontSize={"12px"}>
-                    {detalles?.length} productos
-                  </Typography>
+        <TableCell sx={{ borderBottom: borde }}>
+          <Box display="flex" justifyContent="space-between" alignItems="center" gap={2} px={1}>
+            <Box width="70%">
+              <Accordion expanded={expanded === panel} onChange={handleChange(panel)}>
+                <AccordionSummary expandIcon={<ExpandMore />}>
+                  <Box display="flex" flexDirection="column" gap={0.5}>
+                    <Typography component="span" fontSize="12px">
+                      {sale.detalles.length} productos
+                    </Typography>
+                    <EtiquetasVenta venta={sale} />
+                  </Box>
                 </AccordionSummary>
                 <AccordionDetails>
-                  {detalles?.slice(0, 5).map((d, index) => {
-                    const productData = products.find(
-                      (p) => p.id == d.productocodigo
-                    );
-                    if (!productData) return;
-                    const { nombre } = productData;
-
-                    if (index + 1 == 5) {
-                      return (
-                        <SaleProductsListDialog
-                          details={detalles}
-                          key={"seeAllProducts"}
-                          products={products}
-                          saleId={id}
-                        />
-                      );
-                    }
-
-                    return (
-                      <Box key={`${id}-${d.id}`}>
-                        <SaleProductDetail detail={d} name={nombre} />
-                      </Box>
-                    );
-                  })}
+                  {sale.detalles.slice(0, 4).map((d) => (
+                    <SaleProductDetail key={d.productocodigo} detail={d} />
+                  ))}
+                  {sale.detalles.length > 4 && <SaleProductsListDialog details={sale.detalles} />}
+                  {anulada && (
+                    <Typography fontSize="12px" color="text.secondary" mt={1}>
+                      Anulada por {sale.anuladaPor?.nombre ?? "—"}: {sale.motivoAnulacion}
+                    </Typography>
+                  )}
+                  <Box display="flex" gap={1} mt={1.5} flexWrap="wrap">
+                    <Button size="small" startIcon={<Print />} onClick={() => window.open(`/ventas/${sale.id}/ticket`, "_blank")}>
+                      Imprimir ticket
+                    </Button>
+                    {!anulada && (
+                      <>
+                        <Button size="small" startIcon={<Edit />} onClick={() => setModificarAbierto(true)}>
+                          Modificar
+                        </Button>
+                        <Button size="small" color="error" startIcon={<Block />} onClick={() => setAnularAbierto(true)}>
+                          Anular
+                        </Button>
+                      </>
+                    )}
+                  </Box>
                 </AccordionDetails>
               </Accordion>
             </Box>
-            <Box width={"25%"}>
-              <Typography fontSize={"15px"}>
-                $
-                <Typography
-                  component={"span"}
-                  fontWeight={600}
-                  fontSize={"15px"}
-                >
-                  {total}
-                </Typography>
+            <Box width="30%">
+              <Typography fontSize="15px" fontWeight={600} sx={{ textDecoration: anulada ? "line-through" : "none" }}>
+                {formatearPesos(sale.total)}
               </Typography>
-              <Tooltip disableInteractive title={paymentMethod}>
-                <Typography
-                  fontSize={"13px"}
-                  sx={{
-                    display: "-webkit-box",
-                    WebkitLineClamp: 1,
-                    WebkitBoxOrient: "vertical",
-                    overflow: "hidden",
-                  }}
-                >
-                  {paymentMethod}
+              <Typography fontSize="13px">{textoPagos}</Typography>
+              {sale.cliente && (
+                <Typography fontSize="12px" color="text.secondary">
+                  Cuenta corriente: {sale.cliente.nombre}
                 </Typography>
-              </Tooltip>
+              )}
             </Box>
           </Box>
         </TableCell>
-        <TableCell
-          sx={{
-            borderBottom:
-              index == sales.length - 1
-                ? "none"
-                : "1px solid rgba(224, 224, 224, 1)",
-            width: "40px",
-          }}
-        >
-          <Tooltip title="Eliminar venta">
-            <SaleDeleteButton
-              variant="contained"
-              color="error"
-              onClick={() => setDeleteSaleOpen(true)}
-            >
-              <Delete />
-            </SaleDeleteButton>
-          </Tooltip>
-        </TableCell>
       </TableRow>
-      <DeleteSaleDialog
-        id={id}
-        open={deleteSaleOpen}
-        setOpen={setDeleteSaleOpen}
-        handleDelete={handleSaleDelete}
-      />
+      {!anulada && (
+        <>
+          <DialogoAnularVenta venta={sale} abierto={anularAbierto} onClose={() => setAnularAbierto(false)} />
+          <DialogoModificarVenta venta={sale} medios={paymentMethods} abierto={modificarAbierto} onClose={() => setModificarAbierto(false)} />
+        </>
+      )}
     </>
   );
 };

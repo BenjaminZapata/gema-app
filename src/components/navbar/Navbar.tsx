@@ -5,10 +5,16 @@ import { Avatar, Box, Typography } from "@mui/material";
 import { LinkButton, StyledNavbar } from "./StyledComponents";
 import { usePathname, useRouter } from "next/navigation";
 import AttachMoneyIcon from "@mui/icons-material/AttachMoney";
+import ContactPhoneIcon from "@mui/icons-material/ContactPhone";
 import FormatListBulletedIcon from "@mui/icons-material/FormatListBulleted";
 import GroupIcon from "@mui/icons-material/Group";
 import HomeIcon from "@mui/icons-material/Home";
+import HistoryIcon from "@mui/icons-material/History";
 import KeyIcon from "@mui/icons-material/Key";
+import MoveToInboxIcon from "@mui/icons-material/MoveToInbox";
+import PointOfSaleIcon from "@mui/icons-material/PointOfSale";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
+import SettingsIcon from "@mui/icons-material/Settings";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import SwitchAccountIcon from "@mui/icons-material/SwitchAccount";
 import { ETIQUETA_ROL, puede, type Accion } from "@/lib/auth/permisos";
@@ -18,9 +24,15 @@ import { DialogoCambiarClave } from "@/components/auth/DialogoCambiarClave";
 const menuOptions: Array<{ name: string; link: string; icon: React.ReactNode; permiso?: Accion }> = [
   { name: "Inicio", link: "/", icon: <HomeIcon sx={{ width: "32px" }} />, permiso: "panel.ver" },
   { name: "Productos", link: "/productos", icon: <FormatListBulletedIcon sx={{ width: "32px" }} /> },
+  { name: "Ingreso de stock", link: "/ingreso", icon: <MoveToInboxIcon sx={{ width: "32px" }} />, permiso: "stock.ingresar" },
   { name: "Ventas", link: "/ventas", icon: <ShoppingCartIcon sx={{ width: "32px" }} /> },
+  { name: "Clientes", link: "/clientes", icon: <ContactPhoneIcon sx={{ width: "32px" }} />, permiso: "clientes.ver" },
+  { name: "Facturación", link: "/facturacion", icon: <ReceiptLongIcon sx={{ width: "32px" }} />, permiso: "ventas.facturar" },
+  { name: "Caja", link: "/caja", icon: <PointOfSaleIcon sx={{ width: "32px" }} />, permiso: "caja.historial" },
   { name: "Gastos", link: "/gastos", icon: <AttachMoneyIcon sx={{ width: "32px" }} /> },
+  { name: "Actividad", link: "/actividad", icon: <HistoryIcon sx={{ width: "32px" }} />, permiso: "actividad.ver" },
   { name: "Usuarios", link: "/usuarios", icon: <GroupIcon sx={{ width: "32px" }} />, permiso: "usuarios.gestionarEmpleados" },
+  { name: "Configuración", link: "/configuracion", icon: <SettingsIcon sx={{ width: "32px" }} />, permiso: "configuracion.editar" },
 ];
 
 export const Navbar = () => {

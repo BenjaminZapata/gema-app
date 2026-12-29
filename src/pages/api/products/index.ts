@@ -1,52 +1,22 @@
-import { conPermiso } from "@/lib/auth/conPermiso";
-import { NextApiRequest, NextApiResponse } from "next";
-import { prisma } from "../../../lib/prisma";
-import { ProductTypes } from "@/types/CommonTypes";
-import { responderErrorInterno } from "@/lib/errores";
+import { NextApiResponse } from "next";
+import { conPermiso, type ReqConUsuario } from "@/lib/auth/conPermiso";
+import { prisma } from "@/lib/prisma";
+import { crearProducto, responderErrorDeProducto } from "@/lib/productos/servicio";
+import { crearProductoSchema } from "@/types/productosSchemas";
+import { primerError } from "@/types/ventasSchemas";
 
-async function handler(
-  req: NextApiRequest,
-  res: NextApiResponse
-) {
-  const data: ProductTypes = req.body;
+async function handler(req: ReqConUsuario, res: NextApiResponse) {
   try {
-    switch (req.method) {
-      case "GET":
-        const products = await prisma.productos.findMany();
-        res.status(200).json(products);
-        break;
-      case "POST":
-        let fechaVencimientoParaPrisma: Date | null = null;
-        if (data.fechavencimiento) {
-          // requestBody.fechavencimiento puede ser un string ISO, epoch ms, o un string de fecha
-          const parsedDate = new Date(data.fechavencimiento);
-          if (!isNaN(parsedDate.getTime())) {
-            fechaVencimientoParaPrisma = parsedDate;
-          }
-        }
-        console.log(data);
-
-        const product = await prisma.productos.create({
-          data: {
-            nombre: data.nombre,
-            fechamodificacion: new Date(),
-            fechavencimiento: fechaVencimientoParaPrisma,
-            preciocompra: Number(data.preciocompra),
-            precioventa: Number(data.precioventa),
-            stock: Number(data.stock),
-            stockminimo: Number(data.stockminimo),
-            tiendaonline: data.tiendaonline ? 1 : 0,
-            categoria: Number(data.categoria),
-            id: String(data.id),
-            observaciones: data.observaciones ?? "",
-            proveedor: Number(data.proveedor),
-          },
-        });
-        res.status(201).json(product);
-        break;
+    if (req.method === "GET") {
+      // Por defecto solo los activos; ?bajas=1 para la lista de dados de baja.
+      const productos = await prisma.productos.findMany({ where: { activo: req.query.bajas !== "1" } });
+      return res.status(200).json(productos);
     }
+    const parsed = crearProductoSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: primerError(parsed.error) });
+    return res.status(201).json(await crearProducto(parsed.data, req.usuario.id));
   } catch (error) {
-    return responderErrorInterno(res, error);
+    return responderErrorDeProducto(res, error);
   }
 }
 

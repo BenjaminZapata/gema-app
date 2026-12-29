@@ -1,8 +1,4 @@
-import {
-  PaymentMethodsTypes,
-  ProductTypes,
-  SalesTypes,
-} from "@/types/CommonTypes";
+import { PaymentMethodsTypes, SalesTypes } from "@/types/CommonTypes";
 import { StatusTypes } from "@/utils/Commons";
 import {
   Box,
@@ -26,16 +22,12 @@ import { usePermiso } from "@/hooks/useSesion";
 
 interface SalesDetailsListTypes {
   paymentMethods: PaymentMethodsTypes[];
-  products: ProductTypes[];
-  handleSaleDelete: (id: number) => void;
   sales: SalesTypes[];
   statusSales: StatusTypes;
 }
 
 export const SalesDetailsList = ({
   paymentMethods,
-  products,
-  handleSaleDelete,
   sales,
   statusSales,
 }: SalesDetailsListTypes) => {
@@ -114,20 +106,12 @@ export const SalesDetailsList = ({
                 <TableRow>
                   <TableCell key={"date-tableHead"}>Fecha</TableCell>
                   <TableCell key={"details-tableHead"}>Detalles</TableCell>
-                  <TableCell
-                    key={"actions-tableHead"}
-                    sx={{
-                      width: "40px",
-                    }}
-                  >
-                    X
-                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {ventasFiltradas.length == 0 ? (
                   <TableRow sx={{ width: "100%" }}>
-                    <TableCell colSpan={3}>
+                    <TableCell colSpan={2}>
                       <Typography variant="h5" my={4}>
                         No hay ventas agregadas
                       </Typography>
@@ -137,16 +121,13 @@ export const SalesDetailsList = ({
                   paginatedSales.map((s, index) => {
                     return (
                       <SaleDetailRow
-                        detalles={s.detalles}
                         expanded={expanded}
                         handleChange={handleChange}
                         index={index}
                         key={s.id}
+                        esUltima={index === paginatedSales.length - 1}
                         paymentMethods={paymentMethods}
-                        products={products}
-                        handleSaleDelete={handleSaleDelete}
                         sale={s}
-                        sales={ventasFiltradas}
                         isFirstSaleOfMonth={firstSaleOfMonthIds.has(s.id)}
                       />
                     );

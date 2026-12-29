@@ -20,9 +20,11 @@ export const gastoSchema = z.object({
   fecha: z.coerce.date(),
   observaciones: z.string().optional(),
   total: z.coerce.number().int(),
+  medioId: z.coerce.number({ invalid_type_error: "Elegí el medio de pago" }).int().positive("Elegí el medio de pago"),
+  afectaCaja: z.boolean().default(false),
 });
 
-export const gastoUpdateSchema = gastoSchema.partial();
+export const gastoUpdateSchema = gastoSchema.partial().extend({ afectaCaja: z.boolean().optional() });
 
 export type GastoInput = z.infer<typeof gastoSchema>;
 export type GastoUpdateInput = z.infer<typeof gastoUpdateSchema>;
