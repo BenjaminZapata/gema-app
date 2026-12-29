@@ -7,6 +7,8 @@ import { ChipMenu } from "./ChipMenu";
 import { ChipProductListButton } from "./ChipProductListButton";
 import { NameFilter } from "./NameFilter";
 import { FiltersDialog } from "./dialogs/FiltersDialog";
+import { AumentoPreciosDialog } from "./dialogs/AumentoPreciosDialog";
+import { usePermiso } from "@/hooks/useSesion";
 import { ProductFiltersStateTypes } from "@/types/CommonTypes";
 
 interface ChipProductListProps {
@@ -24,6 +26,7 @@ export const ChipProductList = ({
   reloadData,
   setNameInput,
 }: ChipProductListProps) => {
+  const puedeAumentar = usePermiso("productos.aumentoMasivo");
   return (
     <Box
       alignItems={"center"}
@@ -54,6 +57,8 @@ export const ChipProductList = ({
           activeFilters={activeFilters}
           applyFilters={applyFilters}
         />
+
+        {puedeAumentar && <AumentoPreciosDialog />}
 
         <Tooltip disableInteractive title="Recargar información">
           <ChipProductListButton

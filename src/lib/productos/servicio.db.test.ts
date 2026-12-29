@@ -2,7 +2,7 @@
 // Crea y borra sus propios productos y usuario (código con prefijo PRUEBA-F3).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { ajustarStock, cambiarActivo, crearProducto, ingresarStock, LIMITE_ACTIVIDAD, listarActividad, listarMovimientos, modificarProducto } from "./servicio";
+import { ajustarStock, aumentarPrecios, cambiarActivo, crearProducto, ingresarStock, LIMITE_ACTIVIDAD, listarActividad, listarMovimientos, modificarProducto } from "./servicio";
 import { crearProductoSchema } from "@/types/productosSchemas";
 import { anularVenta, crearVenta } from "@/lib/ventas/servicio";
 
@@ -164,6 +164,46 @@ describe("ingresarStock", () => {
     });
     await expect(ajustarStock(`${PREFIJO}-4`, { tipo: "CORRECCION", valor: 0 }, ctx.usuarioId)).rejects.toMatchObject({ status: 409 });
     await cambiarActivo(`${PREFIJO}-4`, true, ctx.usuarioId);
+  });
+});
+
+// Usa una categoría propia: el aumento a todos los productos cambiaría los precios de la base de desarrollo.
+describe("aumentarPrecios", () => {
+  it("aumenta solo los activos de la categoría, redondea y registra la actividad", async () => {
+    const categoria = (await prisma.categorias.create({ data: { nombre: `${PREFIJO} Categoría` } })).id;
+    try {
+      await crearProducto({ ...datosAlta(`${PREFIJO}-7`), categoria, precioventa: 1234 }, ctx.usuarioId);
+      await crearProducto({ ...datosAlta(`${PREFIJO}-8`), categoria }, ctx.usuarioId);
+      await crearProducto(datosAlta(`${PREFIJO}-9`), ctx.usuarioId);
+      await cambiarActivo(`${PREFIJO}-8`, false, ctx.usuarioId);
+      expect(await aumentarPrecios({ alcance: { tipo: "CATEGORIA", categoriaId: categoria }, porcentajeCentesimos: 1000 }, ctx.usuarioId)).toBe(1);
+      const precio = async (n: number) => (await prisma.productos.findUniqueOrThrow({ where: { id: `${PREFIJO}-${n}` } })).precioventa;
+      expect([await precio(7), await precio(8), await precio(9)]).toEqual([1355, 5000, 5000]);
+      const act = await prisma.actividad.findMany({ where: { productoId: `${PREFIJO}-7`, accion: "MODIFICACION" } });
+      expect(act).toMatchObject([{ campo: "precioventa", valorAnterior: "$ 1.234", valorNuevo: "$ 1.355", usuarioId: ctx.usuarioId }]);
+    } finally {
+      await prisma.productos.updateMany({ where: { categoria }, data: { categoria: ctx.categoria } });
+      await prisma.categorias.delete({ where: { id: categoria } });
+    }
+  });
+
+  it("aumenta únicamente los productos seleccionados, sobre su precio vigente", async () => {
+    await crearProducto(datosAlta(`${PREFIJO}-10`), ctx.usuarioId);
+    await crearProducto(datosAlta(`${PREFIJO}-11`), ctx.usuarioId);
+    const aumentar = (...n: number[]) =>
+      aumentarPrecios({ alcance: { tipo: "PRODUCTOS", productoIds: n.map((x) => `${PREFIJO}-${x}`) }, porcentajeCentesimos: 1000 }, ctx.usuarioId);
+    const precio = async (n: number) => (await prisma.productos.findUniqueOrThrow({ where: { id: `${PREFIJO}-${n}` } })).precioventa;
+    expect(await aumentar(10, 10)).toBe(1);
+    expect(await aumentar(10)).toBe(1);
+    expect([await precio(10), await precio(11)]).toEqual([6050, 5000]);
+    // Uno dado de baja frena todo el aumento.
+    await cambiarActivo(`${PREFIJO}-11`, false, ctx.usuarioId);
+    await expect(aumentar(10, 11)).rejects.toMatchObject({ status: 409 });
+    expect(await precio(10)).toBe(6050);
+  });
+
+  it("una categoría inexistente da 404", async () => {
+    await expect(aumentarPrecios({ alcance: { tipo: "CATEGORIA", categoriaId: 99999999 }, porcentajeCentesimos: 1000 }, ctx.usuarioId)).rejects.toMatchObject({ status: 404 });
   });
 });
 

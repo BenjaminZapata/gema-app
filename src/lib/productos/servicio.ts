@@ -2,10 +2,12 @@
 import type { NextApiResponse } from "next";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { responderErrorInterno } from "@/lib/errores";
-import type { AjusteStockDatos, CrearProductoDatos, FiltroActividad, IngresoStockDatos, ModificarProductoDatos } from "@/types/productosSchemas";
+import { esConflictoDeTransaccion, responderErrorInterno } from "@/lib/errores";
+import type { AjusteStockDatos, AumentoPreciosDatos, CrearProductoDatos, FiltroActividad, IngresoStockDatos, ModificarProductoDatos } from "@/types/productosSchemas";
 import type { FilaActividad, MovimientoLectura, ResultadoActividad } from "@/types/productos";
+import { formatearPesos } from "@/lib/ventas/calculos";
 import { diferenciasDeProducto, type NombresRelacionados } from "./actividad";
+import { precioConAumento } from "./aumento";
 import { registrarMovimiento } from "./movimientos";
 import { calcularAjuste } from "./stock";
 
@@ -18,6 +20,7 @@ export class ErrorDeProducto extends Error {
 
 export function responderErrorDeProducto(res: NextApiResponse, error: unknown) {
   if (error instanceof ErrorDeProducto) return res.status(error.status).json({ error: error.message });
+  if (esConflictoDeTransaccion(error)) return res.status(409).json({ error: "Otra operación se hizo al mismo tiempo, volvé a intentar" });
   return responderErrorInterno(res, error);
 }
 
@@ -144,6 +147,62 @@ export async function ingresarStock(id: string, datos: IngresoStockDatos, usuari
     await registrarCambios(tx, antes, despues, id, usuarioId);
     return despues;
   });
+}
+
+const MAX_PRECIO = 2147483647; // INT de MySQL
+const FILAS_POR_TANDA = 500;
+
+// Aumenta el precio de venta vigente de los productos activos del alcance elegido. Todo o nada, con una fila de
+// actividad por producto. Devuelve cuántos precios cambiaron (ver precioConAumento: algunos pueden quedar igual).
+export async function aumentarPrecios(d: AumentoPreciosDatos, usuarioId: number): Promise<number> {
+  return prisma.$transaction(
+    async (tx) => {
+      const { alcance } = d;
+      if (alcance.tipo === "CATEGORIA" && !(await tx.categorias.findUnique({ where: { id: alcance.categoriaId }, select: { id: true } }))) {
+        throw new ErrorDeProducto(404, "Categoría no encontrada");
+      }
+      const elegidos = alcance.tipo === "PRODUCTOS" ? [...new Set(alcance.productoIds)] : null;
+      const filtro = elegidos
+        ? Prisma.sql`AND id IN (${Prisma.join(elegidos)})`
+        : alcance.tipo === "CATEGORIA"
+          ? Prisma.sql`AND categoria = ${alcance.categoriaId}`
+          : Prisma.empty;
+      // Bloquea las filas: un cambio de precio simultáneo no se pisa ni se registra mal.
+      const productos = await tx.$queryRaw<{ id: string; precioventa: number }[]>`
+        SELECT id, precioventa FROM productos WHERE activo = true ${filtro} ORDER BY id FOR UPDATE`;
+      if (elegidos && productos.length !== elegidos.length) {
+        throw new ErrorDeProducto(409, "Algunos productos elegidos se dieron de baja mientras tanto. Recargá la página y volvé a intentar.");
+      }
+      const cambios = productos
+        .map((p) => ({ id: p.id, antes: Number(p.precioventa), despues: precioConAumento(Number(p.precioventa), d.porcentajeCentesimos) }))
+        .filter((c) => c.antes !== c.despues);
+      if (cambios.length === 0) throw new ErrorDeProducto(400, "Con ese porcentaje no cambia ningún precio");
+      const excedido = cambios.find((c) => c.despues > MAX_PRECIO);
+      if (excedido) throw new ErrorDeProducto(400, `El precio resultante es demasiado grande [${excedido.id}]`);
+
+      const fecha = new Date();
+      for (let i = 0; i < cambios.length; i += FILAS_POR_TANDA) {
+        const tanda = cambios.slice(i, i + FILAS_POR_TANDA);
+        const casos = Prisma.join(tanda.map((c) => Prisma.sql`WHEN ${c.id} THEN ${c.despues}`), " ");
+        await tx.$executeRaw`
+          UPDATE productos SET precioventa = CASE id ${casos} ELSE precioventa END, fechamodificacion = ${fecha}
+          WHERE id IN (${Prisma.join(tanda.map((c) => c.id))})`;
+        await tx.actividad.createMany({
+          data: tanda.map((c) => ({
+            fecha,
+            usuarioId,
+            productoId: c.id,
+            accion: "MODIFICACION" as const,
+            campo: "precioventa",
+            valorAnterior: formatearPesos(c.antes),
+            valorNuevo: formatearPesos(c.despues),
+          })),
+        });
+      }
+      return cambios.length;
+    },
+    { timeout: 60_000 }
+  );
 }
 
 export async function listarMovimientos(productoId: string): Promise<MovimientoLectura[]> {

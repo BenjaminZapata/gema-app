@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ajusteStockSchema, crearProductoSchema, ingresoStockSchema, modificarProductoSchema } from "./productosSchemas";
+import { ajusteStockSchema, aumentoPreciosSchema, crearProductoSchema, ingresoStockSchema, modificarProductoSchema } from "./productosSchemas";
 
 const alta = {
   id: " 779123 ",
@@ -56,6 +56,21 @@ describe("ajuste e ingreso", () => {
     expect(ajusteStockSchema.safeParse({ tipo: "OTRO", valor: 3 }).success).toBe(false);
     expect(ingresoStockSchema.safeParse({ cantidad: 0 }).success).toBe(false);
     expect(ingresoStockSchema.parse({ cantidad: 4, preciocompra: 5000 })).toEqual({ cantidad: 4, preciocompra: 5000 });
+  });
+});
+
+describe("aumentoPreciosSchema", () => {
+  const valido = (alcance: unknown, porcentajeCentesimos = 1250) => aumentoPreciosSchema.safeParse({ alcance, porcentajeCentesimos }).success;
+  it("acepta todos, una categoría o una selección, y exige indicar el alcance", () => {
+    expect(valido({ tipo: "TODOS" })).toBe(true);
+    expect(valido({ tipo: "CATEGORIA", categoriaId: 3 })).toBe(true);
+    expect(valido({ tipo: "PRODUCTOS", productoIds: ["A"] })).toBe(true);
+    expect(valido(undefined)).toBe(false);
+    expect(valido({ tipo: "CATEGORIA" })).toBe(false);
+    expect(valido({ tipo: "PRODUCTOS", productoIds: [] })).toBe(false);
+  });
+  it("rechaza porcentajes fuera de rango", () => {
+    for (const p of [0, -500, 20001]) expect(valido({ tipo: "TODOS" }, p)).toBe(false);
   });
 });
 

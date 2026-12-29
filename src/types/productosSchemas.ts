@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_AUMENTO_CENTESIMOS, MAX_PRODUCTOS_AUMENTO } from "@/lib/productos/aumento";
 
 // El formulario manda "true"/"false" o booleanos; la base guarda 0/1.
 const unoOCero = z
@@ -49,6 +50,26 @@ export const ingresoStockSchema = z.object({
   precioventa: z.number().int().nonnegative().optional(),
 });
 
+// El alcance es explícito y obligatorio: olvidarlo no puede aumentar todos los productos sin querer.
+export const aumentoPreciosSchema = z.object({
+  alcance: z.discriminatedUnion("tipo", [
+    z.object({ tipo: z.literal("TODOS") }),
+    z.object({ tipo: z.literal("CATEGORIA"), categoriaId: z.number().int().positive("Categoría inválida") }),
+    z.object({
+      tipo: z.literal("PRODUCTOS"),
+      productoIds: z
+        .array(z.string().min(1))
+        .min(1, "No hay productos seleccionados")
+        .max(MAX_PRODUCTOS_AUMENTO, "Son demasiados productos para un solo aumento"),
+    }),
+  ]),
+  porcentajeCentesimos: z
+    .number()
+    .int()
+    .positive("El porcentaje tiene que ser mayor a 0")
+    .max(MAX_AUMENTO_CENTESIMOS, `El aumento máximo es ${MAX_AUMENTO_CENTESIMOS / 100} %`),
+});
+
 export const filtroActividadSchema = z.object({
   usuarioId: z.coerce.number().int().positive().optional(),
   producto: z.string().trim().optional(),
@@ -60,4 +81,5 @@ export type CrearProductoDatos = z.infer<typeof crearProductoSchema>;
 export type ModificarProductoDatos = z.infer<typeof modificarProductoSchema>;
 export type AjusteStockDatos = z.infer<typeof ajusteStockSchema>;
 export type IngresoStockDatos = z.infer<typeof ingresoStockSchema>;
+export type AumentoPreciosDatos = z.infer<typeof aumentoPreciosSchema>;
 export type FiltroActividad = z.infer<typeof filtroActividadSchema>;

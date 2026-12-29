@@ -14,6 +14,7 @@ export const PERMISOS = {
   "productos.leer": TODOS,
   "productos.editar": TODOS,
   "productos.baja": TODOS,
+  "productos.aumentoMasivo": DUENO_Y_GERENTE,
   "stock.ajustar": TODOS,
   "stock.ingresar": TODOS,
   "stock.verMovimientos": DUENO_Y_GERENTE,
