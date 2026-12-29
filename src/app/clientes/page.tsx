@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Box, Button, Chip, CircularProgress, Paper, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from "@mui/material";
+import { Edit, Visibility } from "@mui/icons-material";
+import { Box, Button, Chip, CircularProgress, IconButton, Paper, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography } from "@mui/material";
 import { DialogoCliente } from "@/components/clientes/DialogoCliente";
 import { ALERTA_MOROSA } from "@/lib/clientes/reglas";
 import { formatearPesos } from "@/lib/ventas/calculos";
@@ -12,6 +13,7 @@ export default function ClientesPage() {
   const [q, setQ] = useState("");
   const [clientes, setClientes] = useState<ClienteLectura[] | null>(null);
   const [nuevo, setNuevo] = useState(false);
+  const [editando, setEditando] = useState<ClienteLectura | null>(null);
 
   const cargar = (texto: string) =>
     fetch(`/api/clientes?q=${encodeURIComponent(texto)}`)
@@ -48,14 +50,13 @@ export default function ClientesPage() {
                 <TableCell align="right">Límite</TableCell>
                 <TableCell align="right">Disponible</TableCell>
                 <TableCell>Estado</TableCell>
+                <TableCell align="center">Acciones</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {clientes.map((c) => (
                 <TableRow key={c.id} hover>
-                  <TableCell>
-                    <Link href={`/clientes/${c.id}`}>{c.nombre}</Link>
-                  </TableCell>
+                  <TableCell>{c.nombre}</TableCell>
                   <TableCell>{c.telefono}</TableCell>
                   <TableCell align="right">{formatearPesos(c.saldo)}</TableCell>
                   <TableCell align="right">{formatearPesos(c.limiteCredito)}</TableCell>
@@ -67,13 +68,33 @@ export default function ClientesPage() {
                       {c.estado === "ACTIVO" && !c.moroso && <Chip size="small" variant="outlined" label="Activo" />}
                     </Box>
                   </TableCell>
+                  <TableCell align="center" sx={{ whiteSpace: "nowrap" }}>
+                    <Tooltip disableInteractive title="Editar cliente">
+                      <IconButton size="small" color="primary" aria-label={`Editar a ${c.nombre}`} onClick={() => setEditando(c)}>
+                        <Edit />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip disableInteractive title="Ver ficha: pagos e historial">
+                      <IconButton size="small" component={Link} href={`/clientes/${c.id}`} aria-label={`Ver la ficha de ${c.nombre}`}>
+                        <Visibility />
+                      </IconButton>
+                    </Tooltip>
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </Paper>
       )}
-      <DialogoCliente abierto={nuevo} cliente={null} onClose={() => setNuevo(false)} onGuardado={() => cargar(q)} />
+      <DialogoCliente
+        abierto={nuevo || editando !== null}
+        cliente={editando}
+        onClose={() => {
+          setNuevo(false);
+          setEditando(null);
+        }}
+        onGuardado={() => cargar(q)}
+      />
     </Box>
   );
 }
