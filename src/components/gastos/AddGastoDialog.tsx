@@ -23,6 +23,7 @@ import { gastoSchema, TipoGastoEnum } from "@/types/gastosSchemas";
 import { usePermiso } from "@/hooks/useSesion";
 import { mediosSinCuentaCorriente } from "@/lib/clientes/reglas";
 import { ETIQUETA_RESTA_CAJA } from "@/lib/caja/calculos";
+import { diaArgentina } from "@/lib/ventas/facturacion";
 
 type PaymentMethod = {
   id: number;
@@ -55,7 +56,8 @@ interface AddGastoDialogProps {
 const getDefaultFormValues = () => ({
   nombre: "",
   tipo: TipoGastoEnum.options[0] ?? "Servicios",
-  fecha: new Date().toISOString().slice(0, 10),
+  // Hoy en hora argentina: en UTC, desde las 21:00 ya es mañana.
+  fecha: diaArgentina(new Date()),
   observaciones: "",
   total: "0",
 });

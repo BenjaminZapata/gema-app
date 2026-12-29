@@ -1,5 +1,6 @@
 "use client";
 
+import { fechaDeGasto } from "@/lib/gastos";
 import React, { useMemo, useState } from "react";
 import {
   Box,
@@ -52,7 +53,7 @@ export const GastosBarChart = ({ gastos }: { gastos: Array<Gasto & { metodoPago?
 
     gastos.forEach((gasto) => {
       if (!gasto.metodoPago) return;
-      const gastoDate = new Date(gasto.fecha);
+      const gastoDate = fechaDeGasto(gasto.fecha);
       const gastoKey = getMonthKey(gastoDate);
       if (!validKeys.has(gastoKey)) return;
 
