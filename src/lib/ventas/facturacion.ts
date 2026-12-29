@@ -40,6 +40,11 @@ export interface GrupoFacturacion {
   ventaIds: number[];
 }
 
+// Una venta con varios medios de pago está en varios grupos, pero se cuenta una sola vez.
+export function contarVentas(grupos: GrupoFacturacion[]): number {
+  return new Set(grupos.flatMap((g) => g.ventaIds)).size;
+}
+
 export function agruparPorDiaYMedio(pagos: PagoParaAgrupar[]): GrupoFacturacion[] {
   const grupos = new Map<string, GrupoFacturacion>();
   for (const p of pagos) {

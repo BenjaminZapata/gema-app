@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparPorDiaYMedio, diaArgentina, estadoFacturacion, type PagoParaAgrupar } from "./facturacion";
+import { agruparPorDiaYMedio, contarVentas, diaArgentina, estadoFacturacion, type PagoParaAgrupar } from "./facturacion";
 
 describe("estadoFacturacion", () => {
   it("pendiente, parcial o facturada según sus pagos", () => {
@@ -47,5 +47,13 @@ describe("agruparPorDiaYMedio", () => {
 
   it("sin pagos no hay grupos", () => {
     expect(agruparPorDiaYMedio([])).toEqual([]);
+  });
+
+  it("contarVentas cuenta ventas, no grupos, y una vez la que tiene dos medios", () => {
+    expect(contarVentas([])).toBe(0);
+    const mismoGrupo = agruparPorDiaYMedio([pago({ pagoId: 1, ventaId: 10 }), pago({ pagoId: 2, ventaId: 11 })]);
+    expect(mismoGrupo).toHaveLength(1);
+    expect(contarVentas(mismoGrupo)).toBe(2);
+    expect(contarVentas(agruparPorDiaYMedio([pago({ pagoId: 1, ventaId: 10 }), pago({ pagoId: 2, ventaId: 10, medioId: 2 })]))).toBe(1);
   });
 });

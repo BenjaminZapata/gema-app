@@ -17,7 +17,7 @@ import {
 } from "@mui/material";
 import { toast } from "sonner";
 import { formatearPesos } from "@/lib/ventas/calculos";
-import type { GrupoFacturacion } from "@/lib/ventas/facturacion";
+import { contarVentas, type GrupoFacturacion } from "@/lib/ventas/facturacion";
 import type { SalesTypes } from "@/types/CommonTypes";
 
 interface DatosFacturacion {
@@ -68,14 +68,27 @@ export default function FacturacionPage() {
   const [pestana, setPestana] = useState(0);
   const [ocupado, setOcupado] = useState(false);
 
-  const cargar = useCallback(async () => {
-    const r = await fetch("/api/facturacion");
-    if (r.ok) setDatos(await r.json());
-    else toast.error("No se pudo cargar la facturación");
+  // Las recargas automáticas son silenciosas: un corte momentáneo no llena la pantalla de avisos.
+  const cargar = useCallback(async (silenciosa = false) => {
+    const r = await fetch("/api/facturacion").catch(() => null);
+    if (r?.ok) setDatos(await r.json());
+    else if (!silenciosa) toast.error("No se pudo cargar la facturación");
   }, []);
 
   useEffect(() => {
     cargar();
+    // Las ventas se cargan desde otra pestaña o computadora: se actualiza al volver a esta pantalla y cada minuto.
+    const alVolver = () => {
+      if (document.visibilityState === "visible") cargar(true);
+    };
+    const t = setInterval(alVolver, 60_000);
+    window.addEventListener("focus", alVolver);
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("focus", alVolver);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
   }, [cargar]);
 
   const marcar = async (pagoIds: number[], facturado: boolean, mensaje: string) => {
@@ -103,9 +116,9 @@ export default function FacturacionPage() {
         Facturación
       </Typography>
       <Tabs value={pestana} onChange={(_, v) => setPestana(v)} sx={{ mb: 2 }}>
-        <Tab label={`Pendientes (${datos.grupos.length})`} />
+        <Tab label={`Pendientes (${contarVentas(datos.grupos)})`} />
         <Tab label={`Facturas solicitadas (${datos.solicitadas.length})`} />
-        <Tab label="Facturados (30 días)" />
+        <Tab label={`Facturados · 30 días (${contarVentas(datos.facturados)})`} />
       </Tabs>
       <Paper sx={{ p: 2 }}>
         {pestana === 0 && (
@@ -118,7 +131,9 @@ export default function FacturacionPage() {
         )}
         {pestana === 1 &&
           (datos.solicitadas.length === 0 ? (
-            <Typography color="text.secondary">No hay facturas solicitadas pendientes.</Typography>
+            <Typography color="text.secondary">
+              No hay facturas solicitadas pendientes. Acá aparecen las ventas con la casilla &quot;¿El cliente solicita factura?&quot; marcada; el resto está en Pendientes.
+            </Typography>
           ) : (
             <Table size="small">
               <TableHead>
