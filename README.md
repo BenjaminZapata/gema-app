@@ -112,6 +112,8 @@ La app corre con Node.js y usa el MySQL instalado en la PC. Los datos no se migr
 3. Ejecutá `gema.bat`: baja la última versión, respalda la base, compila, aplica los cambios a la base e inicia la app en `http://localhost:3000`. Sirve también para actualizar.
 4. Para que arranque sola al iniciar sesión en Windows: `node scripts/local.mjs inicio-automatico`
 
+Si preferís que no quede siempre encendida, salteá el paso 4: `abrir-gema.bat` la inicia y abre el navegador, y `cerrar-gema.bat` la apaga.
+
 Otros comandos: `node scripts/local.mjs iniciar`, `detener` y `respaldar`. Los registros quedan en `logs`.
 
 ## Respaldos y restauración
