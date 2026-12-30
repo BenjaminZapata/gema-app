@@ -1,6 +1,8 @@
 // GemaApp sin Docker: la app corre con Node.js y usa el MySQL instalado en Windows.
 //   node scripts/local.mjs actualizar        respaldo, dependencias, compilación, base y arranque (lo usa gema.bat)
 //   node scripts/local.mjs iniciar           arranca la app en segundo plano (lo usa el inicio de Windows)
+//   node scripts/local.mjs abrir             arranca la app y abre Google Chrome (lo usa abrir-gema.bat)
+//   node scripts/local.mjs cerrar            detiene la app y respalda la base (lo usa cerrar-gema.bat)
 //   node scripts/local.mjs detener
 //   node scripts/local.mjs respaldar
 //   node scripts/local.mjs inicio-automatico la arranca sola al iniciar sesión en Windows
@@ -224,6 +226,25 @@ async function actualizar() {
   await iniciar();
 }
 
+// Chrome si está instalado; si no, el navegador predeterminado.
+function abrirNavegador() {
+  const direccion = `http://localhost:${PUERTO}`;
+  const chrome = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA]
+    .filter(Boolean)
+    .map((base) => path.join(base, "Google", "Chrome", "Application", "chrome.exe"))
+    .find((exe) => fs.existsSync(exe));
+  const [programa, argumentos] = chrome ? [chrome, [direccion]] : ["explorer.exe", [direccion]];
+  const p = spawn(programa, argumentos, { detached: true, stdio: "ignore" });
+  p.on("error", () => console.log(`Abrí ${direccion} en el navegador`));
+  p.unref();
+}
+
+async function cerrar() {
+  console.log((await detener()) ? "GemaApp detenida" : "GemaApp no estaba funcionando");
+  console.log("Respaldando la base de datos...");
+  respaldar(leerConfiguracion());
+}
+
 function inicioAutomatico() {
   if (!WINDOWS) throw new Aviso("El inicio automático es solo para Windows");
   const destino = path.join(process.env.APPDATA, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "GemaApp.cmd");
@@ -236,6 +257,11 @@ const comandos = {
   actualizar,
   iniciar,
   supervisar,
+  abrir: async () => {
+    await iniciar();
+    abrirNavegador();
+  },
+  cerrar,
   detener: async () => console.log((await detener()) ? "GemaApp detenida" : "GemaApp no estaba funcionando"),
   respaldar: () => respaldar(leerConfiguracion()),
   "inicio-automatico": inicioAutomatico,
