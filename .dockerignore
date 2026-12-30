@@ -11,3 +11,5 @@ coverage
 .git
 .gitignore
 .env*
+
+respaldos

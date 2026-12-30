@@ -1,7 +1,9 @@
+import { conPermiso } from "@/lib/auth/conPermiso";
 import { prisma } from "@/lib/prisma";
 import { NextApiRequest, NextApiResponse } from "next";
+import { responderErrorInterno } from "@/lib/errores";
 
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
@@ -15,9 +17,8 @@ export default async function handler(
         res.status(201).json(deletedSupplier);
     }
   } catch (error) {
-    res.status(500).json({
-      error: "Hubo un error al eliminar el proveedor",
-      data: error instanceof Error ? error.message : error,
-    });
+    return responderErrorInterno(res, error, "Hubo un error al eliminar el proveedor");
   }
 }
+
+export default conPermiso({ DELETE: "catalogo.editar" }, handler);

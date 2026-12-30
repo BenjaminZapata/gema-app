@@ -1,8 +1,16 @@
+"use client";
+
 import React from "react";
 import { Box } from "@mui/material";
+import { usePathname } from "next/navigation";
 import { Navbar } from "../navbar/Navbar";
+import { RUTAS_PUBLICAS } from "@/lib/auth/cliente";
 
 export const PageLayout = ({ children }: { children: React.ReactNode }) => {
+  const pathname = usePathname();
+  // Login, setup y el ticket imprimible se muestran sin menú lateral.
+  if (pathname && (RUTAS_PUBLICAS.includes(pathname) || /^\/ventas\/\d+\/ticket$/.test(pathname))) return <>{children}</>;
+
   return (
     <Box display={"flex"}>
       <Navbar />

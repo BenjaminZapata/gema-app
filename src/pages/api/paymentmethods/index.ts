@@ -1,12 +1,15 @@
+import { conPermiso } from "@/lib/auth/conPermiso";
 import { prisma } from "@/lib/prisma";
 import { NextApiRequest, NextApiResponse } from "next";
+import { responderErrorInterno } from "@/lib/errores";
 
 interface PaymentMethodRequestBody {
   nombre: string;
   observaciones?: string | null;
+  esEfectivo?: boolean;
 }
 
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
@@ -39,6 +42,7 @@ export default async function handler(
           data: {
             nombre: data.nombre,
             observaciones: data.observaciones ?? null,
+            esEfectivo: data.esEfectivo === true,
           },
         });
         res.status(201).json(newPaymentMethod);
@@ -48,11 +52,8 @@ export default async function handler(
         res.status(405).end(`Method ${req.method} Not Allowed`);
     }
   } catch (error) {
-    console.error("Error en /api/paymentmethods:", error);
-    res.status(500).json({
-      error:
-        "Hubo un problema en el servidor al procesar la solicitud de métodos de pago.",
-      details: error instanceof Error ? error.message : "Error desconocido",
-    });
+    return responderErrorInterno(res, error, "Hubo un problema en el servidor al procesar la solicitud de métodos de pago.");
   }
 }
+
+export default conPermiso({ GET: "catalogo.leer", POST: "catalogo.editar" }, handler);

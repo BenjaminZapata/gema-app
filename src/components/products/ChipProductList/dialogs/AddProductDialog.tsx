@@ -20,6 +20,7 @@ import { CreateProductFormData, createProductSchema } from "@/types/validationSc
 import { addProduct, getProducts } from "@/redux/slices/productsSlice";
 import { CustomInput } from "@/components/commons/CustomInput";
 import { useAppDispatch, useAppSelector } from "@/hooks/reduxHooks";
+import type { CrearProductoDatos } from "@/types/productosSchemas";
 
 // Helper para inicializar el formulario para un nuevo producto
 const getInitialFormValues = (): Record<
@@ -39,8 +40,14 @@ const getInitialFormValues = (): Record<
   return defaults;
 };
 
-export const AddProductDialog = () => {
+interface AddProductDialogProps {
+  // Usado por "Ingreso de stock": sin botón propio, se abre desde afuera con el código ya cargado.
+  controlado?: { abierto: boolean; codigo: string; onCerrar: () => void; onCreado: () => void };
+}
+
+export const AddProductDialog = ({ controlado }: AddProductDialogProps = {}) => {
   const [open, setOpen] = useState(false);
+  const abierto = controlado ? controlado.abierto : open;
   const { categories, suppliers } = useAppSelector((state) => state.productos);
   const dispatch = useAppDispatch();
   const theme = useTheme();
@@ -67,12 +74,19 @@ export const AddProductDialog = () => {
   };
 
   const handleClose = () => {
-    setOpen(false);
+    if (controlado) controlado.onCerrar();
+    else setOpen(false);
   };
+
+  useEffect(() => {
+    if (!controlado?.abierto) return;
+    setFormData({ ...getInitialFormValues(), id: controlado.codigo });
+    setFieldErrors({});
+  }, [controlado?.abierto, controlado?.codigo]);
 
   // Validación con Zod cada vez que formData cambie
   useEffect(() => {
-    if (!open || !categories?.length || !suppliers?.length) {
+    if (!abierto || !categories?.length || !suppliers?.length) {
       return;
     }
 
@@ -94,7 +108,7 @@ export const AddProductDialog = () => {
         setFieldErrors({});
       }
     }
-  }, [formData, open, categories, suppliers]);
+  }, [formData, abierto, categories, suppliers]);
 
   const handleInputChange = (
     name: string,
@@ -110,10 +124,13 @@ export const AddProductDialog = () => {
         formData
       ) as CreateProductFormData;
 
-      await dispatch(addProduct(validatedData));
-      await dispatch(getProducts());
-      toast.success(`Producto agregado correctamente`);
-      handleClose();
+      const resultado = await dispatch(addProduct(validatedData as unknown as CrearProductoDatos));
+      // Si el servidor rechazó (por ejemplo, código repetido), el formulario queda abierto.
+      if (addProduct.fulfilled.match(resultado)) {
+        await dispatch(getProducts());
+        controlado?.onCreado();
+        handleClose();
+      }
     } catch (err: any) {
       if (err instanceof ZodError) {
         const newErrors: Record<string, string | undefined> = {};
@@ -151,6 +168,7 @@ export const AddProductDialog = () => {
 
   return (
     <>
+      {!controlado && (
       <Tooltip disableInteractive title={tooltipTitle}>
         <Box component={"span"}>
           {" "}
@@ -171,9 +189,10 @@ export const AddProductDialog = () => {
           </ChipProductListButton>
         </Box>
       </Tooltip>
+      )}
       <Dialog
         aria-modal
-        open={open}
+        open={abierto}
         onClose={handleClose}
         PaperProps={{
           component: "form",

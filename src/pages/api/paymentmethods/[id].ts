@@ -1,7 +1,11 @@
+import { Prisma } from "@prisma/client";
+import { conPermiso } from "@/lib/auth/conPermiso";
 import { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "../../../lib/prisma";
+import { responderErrorInterno } from "@/lib/errores";
+import { rechazoBorrarMedio } from "@/lib/clientes/reglas";
 
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
@@ -9,7 +13,10 @@ export default async function handler(
 
   try {
     switch (req.method) {
-      case "DELETE":
+      case "DELETE": {
+        const medio = await prisma.mediosdepago.findUnique({ where: { id }, select: { esCuentaCorriente: true } });
+        const rechazo = medio ? rechazoBorrarMedio(medio) : null;
+        if (rechazo) return res.status(409).json({ error: rechazo });
         const deletedPaymentMethod = await prisma.mediosdepago.delete({
           where: { id },
         });
@@ -17,11 +24,14 @@ export default async function handler(
           .status(200)
           .json({ message: "Metodo de pago eliminada con exito", deletedPaymentMethod });
         break;
+      }
     }
   } catch (error) {
-    res.status(500).json({
-      error: "Hubo un problema en la llamada",
-      data: error instanceof Error ? error.message : error,
-    });
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+      return res.status(409).json({ error: "Ese medio de pago tiene ventas registradas" });
+    }
+    return responderErrorInterno(res, error);
   }
 }
+
+export default conPermiso({ DELETE: "catalogo.editar" }, handler);

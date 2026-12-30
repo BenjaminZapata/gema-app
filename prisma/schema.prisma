@@ -18,11 +18,14 @@ model categorias {
 }
 
 model detalledeventas {
-  id              Int       @id @default(autoincrement())
-  ventacodigo     Int
-  productocodigo  String
-  cantidad        Int
-  preciounitario  Int
+  id                  Int    @id @default(autoincrement())
+  ventacodigo         Int
+  productocodigo      String
+  cantidad            Int
+  preciounitario      Int
+  descuentoCentesimos Int    @default(0)
+  subtotal            Int    @default(0)
+  costounitario       Int    @default(0)
 
   venta    ventas    @relation(fields: [ventacodigo], references: [id])
   producto productos @relation(fields: [productocodigo], references: [id])
@@ -43,24 +46,37 @@ enum TipoGasto {
 }
 
 model gastos {
-  id             Int       @id @default(autoincrement())
-  nombre         String
-  tipo           TipoGasto
-  fecha          DateTime @db.DateTime(3)
-  observaciones  String?
-  total          Int
+  id            Int       @id @default(autoincrement())
+  nombre        String
+  tipo          TipoGasto
+  fecha         DateTime  @db.DateTime(3)
+  observaciones String?
+  total         Int
+  usuarioId     Int?
+  medioId       Int?
+  afectaCaja    Boolean   @default(false)
+  cajaId        Int?
+
+  usuario usuarios?     @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  medio   mediosdepago? @relation(fields: [medioId], references: [id], onDelete: Restrict)
+  caja    cajas?        @relation(fields: [cajaId], references: [id])
 }
 
 model mediosdepago {
-  id             Int     @id @default(autoincrement())
-  nombre         String
-  observaciones  String?
+  id                Int     @id @default(autoincrement())
+  nombre            String
+  observaciones     String?
+  esEfectivo        Boolean @default(false)
+  esCuentaCorriente Boolean @default(false)
 
-  ventas         ventas[]
+  ventas             ventas[]
+  pagos              pagosventa[]
+  gastos             gastos[]
+  movimientosCliente movimientoscliente[]
 }
 
 model productos {
-  id                String       @id
+  id                String    @id
   nombre            String
   categoria         Int
   preciocompra      Int
@@ -71,15 +87,18 @@ model productos {
   fechavencimiento  DateTime? @db.DateTime(3)
   proveedor         Int
   observaciones     String?
-  fechamodificacion DateTime @db.DateTime(3)
+  fechamodificacion DateTime  @db.DateTime(3)
+  activo            Boolean   @default(true)
 
-  categoria_fk categorias @relation(fields: [categoria], references: [id])
-  proveedor_fk proveedor  @relation(fields: [proveedor], references: [id])
+  categoria_fk categorias         @relation(fields: [categoria], references: [id])
+  proveedor_fk proveedor          @relation(fields: [proveedor], references: [id])
   ventas       detalledeventas[]
+  movimientos  movimientosstock[]
+  actividad    actividad[]
 }
 
 model proveedor {
-  id        Int     @id @default(autoincrement())
+  id        Int    @id @default(autoincrement())
   direccion String
   nombre    String
   telefono  String
@@ -88,12 +107,254 @@ model proveedor {
   productos productos[]
 }
 
-model ventas {
-  id            Int              @id @default(autoincrement())
-  mediosdepago  Int
-  total         Int
-  fecha         DateTime @db.DateTime(3)
+enum EstadoVenta {
+  ACTIVA
+  ANULADA
+}
 
-  mediodepago mediosdepago      @relation(fields: [mediosdepago], references: [id])
-  detalles    detalledeventas[]
+model ventas {
+  id                  Int         @id @default(autoincrement())
+  mediosdepago        Int?
+  total               Int
+  fecha               DateTime    @db.DateTime(3)
+  usuarioId           Int?
+  estado              EstadoVenta @default(ACTIVA)
+  anuladaEn           DateTime?   @db.DateTime(3)
+  anuladaPorId        Int?
+  motivoAnulacion     String?     @db.VarChar(255)
+  requiereNotaCredito Boolean     @default(false)
+  solicitaFactura     Boolean     @default(false)
+  facturaEmail        String?     @db.VarChar(191)
+  facturaCuitRazon    String?     @db.VarChar(191)
+  modificadaEn        DateTime?   @db.DateTime(3)
+  modificadaPorId     Int?
+  clienteId           Int?
+
+  mediodepago        mediosdepago?        @relation(fields: [mediosdepago], references: [id], onDelete: Restrict)
+  detalles           detalledeventas[]
+  pagos              pagosventa[]
+  movimientos        movimientosstock[]
+  movimientosCaja    movimientoscaja[]
+  cliente            clientes?            @relation(fields: [clienteId], references: [id])
+  movimientosCliente movimientoscliente[]
+  usuario            usuarios?            @relation("VentaUsuario", fields: [usuarioId], references: [id], onDelete: Restrict)
+  anuladaPor         usuarios?            @relation("VentaAnuladaPor", fields: [anuladaPorId], references: [id], onDelete: Restrict)
+  modificadaPor      usuarios?            @relation("VentaModificadaPor", fields: [modificadaPorId], references: [id], onDelete: Restrict)
+}
+
+model pagosventa {
+  id             Int       @id @default(autoincrement())
+  ventaId        Int
+  medioId        Int
+  monto          Int
+  facturado      Boolean   @default(false)
+  facturadoEn    DateTime? @db.DateTime(3)
+  facturadoPorId Int?
+  cajaId         Int?
+
+  venta        ventas       @relation(fields: [ventaId], references: [id])
+  medio        mediosdepago @relation(fields: [medioId], references: [id])
+  facturadoPor usuarios?    @relation(fields: [facturadoPorId], references: [id], onDelete: Restrict)
+  caja         cajas?       @relation(fields: [cajaId], references: [id])
+
+  @@index([ventaId])
+  @@index([facturado, medioId])
+  @@index([cajaId])
+}
+
+enum Rol {
+  DUENO
+  GERENTE
+  EMPLEADO
+}
+
+model usuarios {
+  id               Int       @id @default(autoincrement())
+  nombre           String    @unique
+  rol              Rol
+  claveHash        String
+  activo           Boolean   @default(true)
+  intentosFallidos Int       @default(0)
+  bloqueadoHasta   DateTime? @db.DateTime(3)
+  creado           DateTime  @default(now()) @db.DateTime(3)
+  ultimoLogin      DateTime? @db.DateTime(3)
+  sesionVersion    Int       @default(0)
+
+  ventas             ventas[]             @relation("VentaUsuario")
+  ventasAnuladas     ventas[]             @relation("VentaAnuladaPor")
+  ventasModificadas  ventas[]             @relation("VentaModificadaPor")
+  pagosFacturados    pagosventa[]
+  movimientos        movimientosstock[]
+  actividad          actividad[]
+  cajasAbiertas      cajas[]              @relation("CajaAbiertaPor")
+  cajasCerradas      cajas[]              @relation("CajaCerradaPor")
+  movimientosCaja    movimientoscaja[]
+  clientesCreados    clientes[]
+  movimientosCliente movimientoscliente[]
+  gastos             gastos[]
+}
+
+enum TipoMovimiento {
+  VENTA
+  ANULACION
+  INGRESO
+  RECUENTO
+  ROTURA_PERDIDA
+  CORRECCION
+  ALTA
+}
+
+enum AccionActividad {
+  ALTA
+  MODIFICACION
+  BAJA
+  REACTIVACION
+}
+
+model movimientosstock {
+  id            Int            @id @default(autoincrement())
+  productoId    String
+  tipo          TipoMovimiento
+  cantidad      Int
+  stockAnterior Int
+  stockNuevo    Int
+  usuarioId     Int
+  fecha         DateTime       @db.DateTime(3)
+  ventaId       Int?
+  observacion   String?        @db.VarChar(255)
+
+  producto productos @relation(fields: [productoId], references: [id])
+  usuario  usuarios  @relation(fields: [usuarioId], references: [id])
+  venta    ventas?   @relation(fields: [ventaId], references: [id], onDelete: Restrict)
+
+  @@index([productoId, fecha])
+  @@index([tipo, fecha])
+  @@index([ventaId])
+}
+
+model actividad {
+  id            Int             @id @default(autoincrement())
+  fecha         DateTime        @db.DateTime(3)
+  usuarioId     Int
+  productoId    String
+  accion        AccionActividad
+  campo         String?         @db.VarChar(50)
+  valorAnterior String?         @db.VarChar(255)
+  valorNuevo    String?         @db.VarChar(255)
+
+  usuario  usuarios  @relation(fields: [usuarioId], references: [id])
+  producto productos @relation(fields: [productoId], references: [id])
+
+  @@index([fecha])
+  @@index([usuarioId, fecha])
+  @@index([productoId, fecha])
+}
+
+enum TipoMovimientoCaja {
+  INGRESO
+  RETIRO
+  RETIRO_CIERRE
+  DEVOLUCION
+}
+
+model cajas {
+  id               Int       @id @default(autoincrement())
+  abiertaEn        DateTime  @db.DateTime(3)
+  abiertaPorId     Int?
+  fondoInicial     Int
+  ajusteApertura   Int       @default(0)
+  abiertaUnica     Int?      @unique
+  cerradaEn        DateTime? @db.DateTime(3)
+  cerradaPorId     Int?
+  esperado         Int?
+  contado          Int?
+  diferencia       Int?
+  motivoDiferencia String?   @db.VarChar(255)
+  quedaParaManana  Int?
+
+  abiertaPor  usuarios?            @relation("CajaAbiertaPor", fields: [abiertaPorId], references: [id])
+  cerradaPor  usuarios?            @relation("CajaCerradaPor", fields: [cerradaPorId], references: [id])
+  movimientos movimientoscaja[]
+  pagos       pagosventa[]
+  gastos      gastos[]
+  cobros      movimientoscliente[]
+}
+
+model movimientoscaja {
+  id        Int                @id @default(autoincrement())
+  cajaId    Int?
+  tipo      TipoMovimientoCaja
+  monto     Int
+  motivo    String             @db.VarChar(255)
+  usuarioId Int
+  fecha     DateTime           @db.DateTime(3)
+  ventaId   Int?
+
+  caja    cajas?   @relation(fields: [cajaId], references: [id])
+  usuario usuarios @relation(fields: [usuarioId], references: [id])
+  venta   ventas?  @relation(fields: [ventaId], references: [id])
+
+  @@index([cajaId])
+}
+
+model configuracion {
+  clave String @id @db.VarChar(50)
+  valor String @db.VarChar(255)
+}
+
+enum EstadoCliente {
+  ACTIVO
+  SUSPENDIDO
+}
+
+enum TipoMovimientoCliente {
+  COMPRA
+  PAGO
+  AJUSTE
+  ANULACION
+}
+
+model clientes {
+  id                 Int           @id @default(autoincrement())
+  nombre             String        @db.VarChar(191)
+  telefono           String        @db.VarChar(50)
+  email              String?       @db.VarChar(191)
+  limiteCredito      Int           @default(0)
+  saldo              Int           @default(0)
+  estado             EstadoCliente @default(ACTIVO)
+  deudaDesde         DateTime?     @db.DateTime(3)
+  ultimoPagoEn       DateTime?     @db.DateTime(3)
+  ultimoMovimientoEn DateTime?     @db.DateTime(3)
+  creadoEn           DateTime      @db.DateTime(3)
+  creadoPorId        Int?
+
+  creadoPor   usuarios?            @relation(fields: [creadoPorId], references: [id])
+  movimientos movimientoscliente[]
+  ventas      ventas[]
+
+  @@index([nombre])
+  @@index([telefono])
+}
+
+model movimientoscliente {
+  id          Int                   @id @default(autoincrement())
+  clienteId   Int
+  tipo        TipoMovimientoCliente
+  monto       Int
+  saldoNuevo  Int
+  ventaId     Int?
+  medioId     Int?
+  cajaId      Int?
+  observacion String?               @db.VarChar(255)
+  usuarioId   Int
+  fecha       DateTime              @db.DateTime(3)
+
+  cliente clientes      @relation(fields: [clienteId], references: [id])
+  venta   ventas?       @relation(fields: [ventaId], references: [id])
+  medio   mediosdepago? @relation(fields: [medioId], references: [id], onDelete: Restrict)
+  caja    cajas?        @relation(fields: [cajaId], references: [id])
+  usuario usuarios      @relation(fields: [usuarioId], references: [id])
+
+  @@index([clienteId, fecha])
+  @@index([cajaId])
 }

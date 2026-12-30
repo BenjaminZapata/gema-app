@@ -3,6 +3,7 @@ import { configureStore } from "@reduxjs/toolkit";
 // Importes propios
 import productsSlice from "./slices/productsSlice";
 import salesSlice from "./slices/salesSlice";
+import sesionSlice from "./slices/sesionSlice";
 
 const store = configureStore({
   devTools: true,
@@ -13,6 +14,7 @@ const store = configureStore({
   reducer: {
     productos: productsSlice,
     ventas: salesSlice,
+    sesion: sesionSlice,
   },
 });
 

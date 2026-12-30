@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Box,
@@ -12,11 +13,13 @@ import {
   SelectChangeEvent,
   Typography,
 } from "@mui/material";
+import { fechaDeGasto } from "@/lib/gastos";
 import { AddGastoDialog, type Gasto } from "@/components/gastos/AddGastoDialog";
 import { DeleteGastoDialog } from "@/components/gastos/DeleteGastoDialog";
 import { FiltersDialog } from "@/components/gastos/FiltersDialog";
 import { GastosBarChart } from "@/components/gastos/GastosBarChart";
 import { DeleteForever } from "@mui/icons-material";
+import { usePermiso } from "@/hooks/useSesion";
 
 export default function GastosPage() {
   const [gastos, setGastos] = useState<Array<Gasto & { metodoPago?: string }>>([]);
@@ -28,6 +31,17 @@ export default function GastosPage() {
   const [filterMonths, setFilterMonths] = useState<number>(0);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteGastoId, setDeleteGastoId] = useState<number | null>(null);
+  const veUsuario = usePermiso("gastos.verTodos");
+  const puedeFiltrarPorUsuario = usePermiso("filtros.porUsuario");
+  const [filterUsuario, setFilterUsuario] = useState<string>("");
+
+  const usuarioOptions = useMemo(() => {
+    const mapa = new Map<number, string>();
+    gastos.forEach((g) => {
+      if (g.usuario) mapa.set(g.usuario.id, g.usuario.nombre);
+    });
+    return Array.from(mapa, ([id, nombre]) => ({ id, nombre }));
+  }, [gastos]);
 
   useEffect(() => {
     const loadGastos = async () => {
@@ -40,7 +54,7 @@ export default function GastosPage() {
         const enriched = raw.map((g: Gasto) => {
           const observ = (g.observaciones ?? "") as string;
           const parts = observ.split(" - ");
-          const metodoPago = parts[0] ? parts[0].trim() : undefined;
+          const metodoPago = g.medio?.nombre ?? (parts[0] ? parts[0].trim() : undefined);
           return { ...g, metodoPago };
         });
         setGastos(enriched);
@@ -74,19 +88,20 @@ export default function GastosPage() {
   const filteredGastos = useMemo(() => {
     let list = gastos;
     if (filterMetodoPago) list = list.filter((g) => g.metodoPago === filterMetodoPago);
+    if (filterUsuario) list = list.filter((g) => String(g.usuario?.id ?? "") === filterUsuario);
     if (filterMonths && filterMonths > 0) {
       const now = new Date();
       const cutoff = new Date(now.getFullYear(), now.getMonth() - filterMonths + 1, 1);
       list = list.filter((g) => {
         try {
-          return new Date(g.fecha) >= cutoff;
+          return fechaDeGasto(g.fecha) >= cutoff;
         } catch {
           return false;
         }
       });
     }
     return list;
-  }, [gastos, filterMetodoPago, filterMonths]);
+  }, [gastos, filterMetodoPago, filterMonths, filterUsuario]);
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(filteredGastos.length / rowsPerPage)), [filteredGastos.length, rowsPerPage]);
 
@@ -102,7 +117,7 @@ export default function GastosPage() {
   const handleGastoAdded = (gasto: Gasto) => {
     const observ = gasto.observaciones ?? "";
     const parts = observ.split(" - ");
-    const metodoPago = parts[0] ? parts[0].trim() : undefined;
+    const metodoPago = gasto.medio?.nombre ?? (parts[0] ? parts[0].trim() : undefined);
     setGastos((prev) => [{ ...gasto, metodoPago }, ...prev]);
     setPage(1);
   };
@@ -122,10 +137,14 @@ export default function GastosPage() {
 
     try {
       const response = await fetch(`/api/gastos/${deleteGastoId}`, { method: "DELETE" });
-      if (!response.ok) throw new Error("No se pudo eliminar el gasto");
+      if (!response.ok) {
+        // Por ejemplo, "Ese gasto ya está en una caja cerrada".
+        const datos = await response.json().catch(() => null);
+        throw new Error(datos?.error ?? "No se pudo eliminar el gasto");
+      }
       setGastos((prev) => prev.filter((g) => g.id !== deleteGastoId));
     } catch (error) {
-      console.error(error);
+      toast.error(error instanceof Error ? error.message : "No se pudo eliminar el gasto");
     } finally {
       closeDeleteDialog();
     }
@@ -178,10 +197,16 @@ export default function GastosPage() {
                     <Box pr={5}>
                       <Typography variant="h6">{gasto.nombre}</Typography>
                       <Typography variant="body2" color="text.secondary">
-                        {new Date(gasto.fecha).toLocaleDateString("es-AR")} — {gasto.tipo}
+                        {fechaDeGasto(gasto.fecha).toLocaleDateString("es-AR")} — {gasto.tipo}
                       </Typography>
                       <Typography variant="body1">Total: ${gasto.total}</Typography>
+                      {veUsuario ? (
+                        <Typography variant="body2" color="text.secondary">
+                          Usuario: {gasto.usuario?.nombre ?? "—"}
+                        </Typography>
+                      ) : null}
                       {gasto.observaciones ? <Typography variant="body2">Observaciones: {gasto.observaciones}</Typography> : null}
+                      {gasto.afectaCaja ? <Typography variant="body2" color="text.secondary">Descontado de caja</Typography> : null}
                     </Box>
                   </Box>
                 ))}
@@ -208,6 +233,28 @@ export default function GastosPage() {
                         ))}
                       </Select>
                     </FormControl>
+
+                    {puedeFiltrarPorUsuario && (
+                      <FormControl variant="standard" sx={{ minWidth: 160 }}>
+                        <InputLabel id="filter-usuario-label">Usuario</InputLabel>
+                        <Select
+                          labelId="filter-usuario-label"
+                          value={filterUsuario}
+                          label="Usuario"
+                          onChange={(e) => {
+                            setFilterUsuario(e.target.value as string);
+                            setPage(1);
+                          }}
+                        >
+                          <MenuItem value="">Todos</MenuItem>
+                          {usuarioOptions.map((u) => (
+                            <MenuItem key={u.id} value={String(u.id)}>
+                              {u.nombre}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                      </FormControl>
+                    )}
 
                     <FormControl variant="standard" sx={{ minWidth: 140 }}>
                       <InputLabel id="rows-per-page-label">Mostrar</InputLabel>

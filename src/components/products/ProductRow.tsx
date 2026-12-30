@@ -5,7 +5,10 @@ import {
   Storefront,
   ProductionQuantityLimits,
 } from "@mui/icons-material";
-import { DeleteSupplierDialog } from "./dialogs/DeleteProductDialog";
+import { DarDeBajaDialog } from "./dialogs/DeleteProductDialog";
+import { DialogoAjustarStock } from "./dialogs/DialogoAjustarStock";
+import { DialogoMovimientos } from "./dialogs/DialogoMovimientos";
+import { usePermiso } from "@/hooks/useSesion";
 import { ExpirationFunctionTypes, ProductTypes } from "@/types/CommonTypes";
 import { useAppSelector } from "@/hooks/reduxHooks";
 import {
@@ -21,8 +24,8 @@ interface ProductRowProps {
 }
 
 export const ProductRow = ({ product }: ProductRowProps) => {
-  const [deleteProductOpen, setDeleteProductOpen] = useState<boolean>(false);
   const [modifyProductOpen, setModifyProductOpen] = useState<boolean>(false);
+  const puedeVerMovimientos = usePermiso("stock.verMovimientos");
   const { categories, suppliers } = useAppSelector((state) => state.productos);
   const isExpired: ExpirationFunctionTypes = getExpirationDate(product);
 
@@ -112,7 +115,7 @@ export const ProductRow = ({ product }: ProductRowProps) => {
             </Tooltip>
           )}
         </TableCell>
-        <TableCell sx={(theme) => ({ width: theme.spacing(14) })}>
+        <TableCell sx={(theme) => ({ width: theme.spacing(24) })}>
           <Box display={"flex"} justifyContent={"center"} gap={1}>
             <ModifyProductDialog
               open={modifyProductOpen}
@@ -125,11 +128,9 @@ export const ProductRow = ({ product }: ProductRowProps) => {
               proveedor={proveedor}
               suppliers={suppliers}
             />
-            <DeleteSupplierDialog
-              open={deleteProductOpen}
-              product={product}
-              setOpen={setDeleteProductOpen}
-            />
+            <DialogoAjustarStock producto={product} />
+            {puedeVerMovimientos && <DialogoMovimientos producto={product} />}
+            <DarDeBajaDialog product={product} />
           </Box>
         </TableCell>
       </TableRow>
