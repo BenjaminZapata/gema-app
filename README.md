@@ -103,6 +103,17 @@ Para ejecutar este proyecto en tu entorno local, sigue estos pasos generales:
 
 > Nota: este repositorio ignora archivos `.env*`, por lo que las credenciales de producción no se deben subir a Git.
 
+## Uso en Windows sin Docker
+
+La app corre con Node.js y usa el MySQL instalado en la PC. Los datos no se migran: es la misma base que usa la versión con Docker.
+
+1. Instalá [Node.js](https://nodejs.org) (versión LTS).
+2. Si estaba la versión con Docker, detenela: `docker compose -f docker-compose.prod.yml --env-file .env.production down`
+3. Ejecutá `gema.bat`: baja la última versión, respalda la base, compila, aplica los cambios a la base e inicia la app en `http://localhost:3000`. Sirve también para actualizar.
+4. Para que arranque sola al iniciar sesión en Windows: `node scripts/local.mjs inicio-automatico`
+
+Otros comandos: `node scripts/local.mjs iniciar`, `detener` y `respaldar`. Los registros quedan en `logs`.
+
 ## Respaldos y restauración
 
 Cada vez que se ejecuta `start.bat`, antes de aplicar cualquier cambio a la base se genera un respaldo completo en `respaldos\gema-AAAAMMDD-HHMMSS.sql`. Si el respaldo falla, el despliegue se detiene sin tocar la base.
